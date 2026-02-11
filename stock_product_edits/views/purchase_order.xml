@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_purchase_order_form_inherit_serial" model="ir.ui.view">
+        <field name="name">purchase.order.form.inherit.serial</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_form"/>
+        <field name="arch" type="xml">
+
+            <!-- داخل جدول الـ order lines -->
+            <xpath expr="//field[@name='order_line']/list/field[@name='product_qty']" position="after">
+                <field name="serial_number" required="1"/>
+                <field name="product_create_date" required="1"/>
+                <field name="product_expiry_date" required="1"/>
+            </xpath>
+
+            <!-- كمان نضيفهم في الفورم بتاع السطر نفسه -->
+            <xpath expr="//field[@name='order_line']/form//field[@name='product_qty']" position="after">
+
+                <field name="serial_number"/>
+                <field name="product_create_date"/>
+                <field name="product_expiry_date"/>
+
+            </xpath>
+
+        </field>
+    </record>
+
+</odoo>
