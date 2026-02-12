@@ -8,6 +8,20 @@
             <field name="inherit_id" ref="product.product_template_only_form_view"/>
             <field name="arch" type="xml">
 
+                <xpath expr="//field[@name='type']" position="after">
+                    <field name="tracking"/>
+                </xpath>
+
+            </field>
+        </record>
+
+
+        <record id="product_form_inherit_tracking1" model="ir.ui.view">
+            <field name="name">product.form.inherit.tracking1</field>
+            <field name="model">product.product</field>
+            <field name="inherit_id" ref="product.product_normal_form_view"/>
+            <field name="arch" type="xml">
+
                 <!-- حط Tracking بعد Is Storable -->
                 <xpath expr="//field[@name='type']" position="after">
                     <field name="tracking"/>

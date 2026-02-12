@@ -31,11 +31,14 @@
                 <xpath expr="//field[@name='name']" position="attributes">
                     <attribute name="readonly">1</attribute>
                 </xpath>
+                <xpath expr="//field[@name='product_id']" position="attributes">
+                    <attribute name="domain">[]</attribute>
+                </xpath>
 
                 <xpath expr="//group" position="inside">
                     <group>
-                        <field name="creation_date" readonly="1"/>
-                        <field name="expiry_date" readonly="1"/>
+                        <field name="creation_date" required="1"/>
+                        <field name="expiry_date" required="1"/>
                         <field name="state" readonly="1" widget="badge"/>
                     </group>
                 </xpath>

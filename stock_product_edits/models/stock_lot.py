@@ -7,11 +7,10 @@ class StockLot(models.Model):
 
     creation_date = fields.Date(
         string="Creation Date",
-        default=fields.Date.today,
     )
 
     expiry_date = fields.Date(
-        string="Expiry Date"
+        string="Expiry Date",
     )
 
     state = fields.Selection([

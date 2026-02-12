@@ -9,18 +9,13 @@
 
             <!-- داخل جدول الـ order lines -->
             <xpath expr="//field[@name='order_line']/list/field[@name='product_qty']" position="after">
-                <field name="serial_number" required="1"/>
-                <field name="product_create_date" required="1"/>
-                <field name="product_expiry_date" required="1"/>
+                <field name="lot_ids" widget="many2many_tags" required="1" context="{'default_product_id': product_id}" options="{'no_quick_create':True}"/>
+
             </xpath>
 
             <!-- كمان نضيفهم في الفورم بتاع السطر نفسه -->
             <xpath expr="//field[@name='order_line']/form//field[@name='product_qty']" position="after">
-
-                <field name="serial_number"/>
-                <field name="product_create_date"/>
-                <field name="product_expiry_date"/>
-
+                <field name="lot_ids" widget="many2many_tags"/>
             </xpath>
 
         </field>

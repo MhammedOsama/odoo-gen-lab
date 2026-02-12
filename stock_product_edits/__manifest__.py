@@ -16,6 +16,7 @@
         'views/stock_lot.xml',
         'views/purchase_order.xml',
         'views/product_view.xml',
+        'views/stock_picking.xml',
         # 'data/',
     ],
     'demo': [
