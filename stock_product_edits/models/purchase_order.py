@@ -2,6 +2,7 @@ from odoo import models, fields, api, _
 from odoo.tools import date_utils
 from odoo.exceptions import ValidationError
 
+
 class PurchaseOrder(models.Model):
     _inherit = "purchase.order"
 
@@ -20,12 +21,33 @@ class PurchaseOrder(models.Model):
                         _("Serial count must match ordered quantity for %s")
                         % line.product_id.display_name
                     )
+                # منع التكرار داخل نفس السطر
+                lot_ids = line.lot_ids.ids
+                if len(lot_ids) != len(set(lot_ids)):
+                    raise ValidationError(
+                        _("You have duplicated Serial Numbers for product %s")
+                        % line.product_id.display_name
+                    )
+                # منع استخدام Serial مستخدم قبل كده
+                for lot in line.lot_ids:
+                    existing = self.env['stock.move.line'].search([
+                        ('lot_id', '=', lot.id),
+                        ('state', '!=', 'cancel'),
+                    ], limit=1)
+                    if existing:
+                        raise ValidationError(
+                            _("Serial Number %s is already used.")
+                            % lot.name
+                        )
         # نعمل confirm الأول عشان الـ picking يتولد
         res = super().button_confirm()
         # بعد ما الـ picking اتولد
         for order in self:
             for picking in order.picking_ids:
                 for move in picking.move_ids:
+                    move.update({
+                        'note': move.product_id.display_name,
+                    })
                     po_line = order.order_line.filtered(
                         lambda l: l.product_id == move.product_id
                     )
@@ -52,5 +74,3 @@ class PurchaseOrderLine(models.Model):
     _inherit = "purchase.order.line"
 
     lot_ids = fields.Many2many('stock.lot')
-
-

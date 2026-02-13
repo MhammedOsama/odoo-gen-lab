@@ -10,7 +10,10 @@
 
                 <!-- استهداف tree بتاعة move_ids -->
                 <xpath expr="//field[@name='move_ids']/list/field[@name='product_id']" position="after">
-                    <field name="note"/>
+                    <field name="note" readonly="parent.state == 'done'"/>
+                </xpath>
+                <xpath expr="//field[@name='move_ids']/list/field[@name='product_id']" position="attributes">
+                    <attribute name="readonly">parent.state == 'done'</attribute>
                 </xpath>
 
             </field>

@@ -5,14 +5,6 @@ from odoo.tools import date_utils
 class StockLot(models.Model):
     _inherit = "stock.lot"
 
-    creation_date = fields.Date(
-        string="Creation Date",
-    )
-
-    expiry_date = fields.Date(
-        string="Expiry Date",
-    )
-
     state = fields.Selection([
         ('valid', 'Valid'),
         ('near_expiry', 'Near Expiry'),
@@ -20,15 +12,15 @@ class StockLot(models.Model):
     ], compute="_compute_state", store=True)
 
 
-    @api.depends('expiry_date')
+    @api.depends('expiration_date')
     def _compute_state(self):
         today = fields.Date.today()
         for rec in self:
-            if not rec.expiry_date:
+            if not rec.expiration_date:
                 rec.state = 'valid'
-            elif rec.expiry_date < today:
+            elif rec.expiration_date.date() < today:
                 rec.state = 'expired'
-            elif rec.expiry_date <= today + timedelta(days=7): #we can make days changeable if we put it on configuration
+            elif rec.alert_date.date() < today:
                 rec.state = 'near_expiry'
             else:
                 rec.state = 'valid'
