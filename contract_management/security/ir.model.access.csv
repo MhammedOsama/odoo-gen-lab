@@ -1,0 +1,5 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_contract_management_user,access.contract.management.user,model_contract_management,base.group_user,1,1,1,1
+access_contract_management_line_user,access.contract.management.line.user,model_contract_management_line,base.group_user,1,1,1,1
+access_purchase_logistics_line,purchase.logistics.line,model_purchase_logistics_line,base.group_user,1,1,1,1
+access_sale_logistics_line,sale.logistics.line,model_sale_logistics_line,base.group_user,1,1,1,1

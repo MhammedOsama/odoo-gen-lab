@@ -1,0 +1,34 @@
+<odoo>
+    <data>
+        <!-- إضافة فيلد العقد في sale order -->
+        <record id="view_sale_order_form_inherit_contract" model="ir.ui.view">
+            <field name="name">sale.order.form.inherit.contract</field>
+            <field name="model">sale.order</field>
+            <field name="inherit_id" ref="sale.view_order_form"/>
+            <field name="arch" type="xml">
+
+                <!-- فيلد العقد تحت العملة -->
+                <xpath expr="//field[@name='currency_id']" position="after">
+                    <field name="contract_id"
+                           domain="[('contract_type','=','customer'),('partner_id','=',partner_id),('expiry_state','!=','expired')]"/>
+                </xpath>
+
+                <!-- page logistics -->
+                <xpath expr="//notebook" position="inside">
+                    <page string="Logistics">
+                        <field name="logistics_line_ids">
+                            <list editable="bottom" create="0" delete="0">
+                                <field name="product_id" readonly="1" force_save="1"/>
+                                <field name="remaining_qty" readonly="1" force_save="1"/>
+                                <field name="length"/>
+                                <field name="width"/>
+                                <field name="height"/>
+                            </list>
+                        </field>
+                    </page>
+                </xpath>
+
+            </field>
+        </record>
+    </data>
+</odoo>

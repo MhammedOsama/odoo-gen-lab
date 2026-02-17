@@ -1,0 +1,32 @@
+{
+    'name': 'Contract Management',
+    'summary': 'Contract Management',
+    'author': "Ezzeldin Mohamed",
+    'version': '19.1',
+    'license': 'AGPL-3',
+    'sequence': 1,
+    'depends': [
+        'base',
+        'mail',
+        'sale_management',
+        'purchase',
+        'stock',
+    ],
+    'data': [
+        'security/ir.model.access.csv',
+        # 'report/',
+        # 'wizard/',
+        'views/contract_management.xml',
+        'views/purchase_order.xml',
+        'views/sale_order.xml',
+        'views/stock_picking.xml',
+        'data/sequence.xml',
+        'data/cron.xml',
+    ],
+    'demo': [
+        # 'demo/',
+    ],
+    'installable': True,
+    'application': True,
+    'auto_install': False,
+}

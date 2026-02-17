@@ -22,26 +22,27 @@ class PurchaseOrder(models.Model):
                         % line.product_id.display_name
                     )
                 # منع التكرار داخل نفس السطر
-                lot_ids = line.lot_ids.ids
-                if len(lot_ids) != len(set(lot_ids)):
+                lot_names = line.lot_ids.mapped('name')
+                if len(lot_names) != len(set(lot_names)):
                     raise ValidationError(
                         _("You have duplicated Serial Numbers for product %s")
                         % line.product_id.display_name
                     )
-                # منع استخدام Serial مستخدم قبل كده
+                # منع استخدام Serial مستخدم قبل كده على نفس المنتج
                 for lot in line.lot_ids:
                     existing = self.env['stock.move.line'].search([
                         ('lot_id', '=', lot.id),
+                        ('product_id', '=', line.product_id.id),
                         ('state', '!=', 'cancel'),
                     ], limit=1)
                     if existing:
                         raise ValidationError(
-                            _("Serial Number %s is already used.")
-                            % lot.name
+                            _("Serial Number %s is already used for product %s.")
+                            % (lot.name, line.product_id.display_name)
                         )
-        # نعمل confirm الأول عشان الـ picking يتولد
+
         res = super().button_confirm()
-        # بعد ما الـ picking اتولد
+
         for order in self:
             for picking in order.picking_ids:
                 for move in picking.move_ids:
@@ -53,9 +54,7 @@ class PurchaseOrder(models.Model):
                     )
                     if not po_line or not po_line.lot_ids:
                         continue
-                    # امسح أي move lines اتعملت تلقائي
                     move.move_line_ids.unlink()
-                    # اعمل move line لكل lot
                     for lot in po_line.lot_ids:
                         self.env['stock.move.line'].create({
                             'move_id': move.id,

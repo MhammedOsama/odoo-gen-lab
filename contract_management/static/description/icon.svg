@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Background -->
+  <rect width="200" height="200" rx="20" fill="#714B67"/>
+  
+  <!-- Document body -->
+  <rect x="45" y="30" width="95" height="120" rx="6" fill="white" opacity="0.95"/>
+  
+  <!-- Folded corner -->
+  <polygon points="115,30 140,55 115,55" fill="#D5BDCA"/>
+  <polygon points="115,30 140,55 115,55" fill="#714B67" opacity="0.3"/>
+
+  <!-- Lines on document -->
+  <rect x="58" y="70" width="55" height="6" rx="3" fill="#714B67" opacity="0.3"/>
+  <rect x="58" y="85" width="70" height="6" rx="3" fill="#714B67" opacity="0.3"/>
+  <rect x="58" y="100" width="45" height="6" rx="3" fill="#714B67" opacity="0.3"/>
+
+  <!-- Signature line -->
+  <rect x="58" y="120" width="65" height="3" rx="1.5" fill="#714B67" opacity="0.2"/>
+
+  <!-- Checkmark circle -->
+  <circle cx="148" cy="148" r="35" fill="#00A09D"/>
+  <polyline points="132,148 143,160 165,136" 
+            fill="none" stroke="white" stroke-width="7" 
+            stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

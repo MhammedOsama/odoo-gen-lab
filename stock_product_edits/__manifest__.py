@@ -6,7 +6,7 @@
     'license': 'AGPL-3',
     'sequence': 1,
     'depends': [
-        'stock', 'product', 'purchase', 'product_expiry'
+        'base','stock', 'product', 'purchase', 'product_expiry'
     ],
     'data': [
         # 'security/ir.model.access.csv',

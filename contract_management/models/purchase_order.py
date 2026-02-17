@@ -1,0 +1,109 @@
+from odoo import models, fields, api, _
+from odoo.exceptions import ValidationError
+
+
+class PurchaseOrder(models.Model):
+    _inherit = "purchase.order"
+
+    contract_id = fields.Many2one('contract.management')
+    logistics_line_ids = fields.One2many('purchase.logistics.line', 'order_id', string="Logistics")
+
+    @api.onchange('contract_id')
+    def _onchange_contract_id(self):
+        if self.contract_id:
+            logistics_lines = []
+
+            for contract_line in self.contract_id.line_ids:
+                # سحب نفس المنتجات على logistics
+                logistics_lines.append((0, 0, {
+                    'product_id': contract_line.product_id.id,
+                    'remaining_qty': contract_line.remaining_quantity,
+                }))
+
+            self.logistics_line_ids = [(5, 0, 0)] + logistics_lines
+        else:
+            self.logistics_line_ids = [(5, 0, 0)]
+
+    def button_confirm(self):
+        for order in self:
+
+            if order.contract_id and order.contract_id.expiry_state == 'expired':
+                raise ValidationError("Contract is expired.")
+
+            if order.contract_id:
+                for line in order.order_line:
+                    line._check_contract_quantity()
+
+        res = super().button_confirm()
+
+        for order in self:
+            if order.contract_id:
+                order.contract_id.line_ids._compute_consumed_quantity()
+
+        return res
+
+
+class PurchaseOrderLine(models.Model):
+    _inherit = "purchase.order.line"
+
+    contract_remaining_qty = fields.Float(
+        string="Remaining Qty",
+        compute="_compute_contract_remaining_qty"
+    )
+
+    def _check_contract_quantity(self):
+        for line in self:
+            if not line.order_id.contract_id:
+                continue
+
+            contract_line = self.env['contract.management.line'].search([
+                ('product_id', '=', line.product_id.id),
+                ('contract_id', '=', line.order_id.contract_id.id),
+            ], limit=1)
+
+            # المنتج مش موجود في العقد خالص
+            if not contract_line:
+                raise ValidationError(
+                    _("Product '%s' is not listed in the contract. Please use only contracted products.")
+                    % line.product_id.name
+                )
+
+            # تجاوز الكمية
+            if line.product_uom_qty > contract_line.remaining_quantity:
+                raise ValidationError(
+                    _("You exceeded the contract quantity for product '%s'. Remaining: %s")
+                    % (line.product_id.name, contract_line.remaining_quantity)
+                )
+
+    def _compute_contract_remaining_qty(self):
+        for line in self:
+            contract = line.order_id.contract_id
+            if not contract:
+                line.contract_remaining_qty = 0.0
+                continue
+
+            contract_line = self.env['contract.management.line'].search([
+                ('contract_id', '=', contract.id),
+                ('product_id', '=', line.product_id.id),
+            ], limit=1)
+
+            line.contract_remaining_qty = contract_line.remaining_quantity if contract_line else 0.0
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        records = super().create(vals_list)
+        return records
+
+    def write(self, vals):
+        return super().write(vals)
+
+class PurchaseLogisticsLine(models.Model):
+    _name = "purchase.logistics.line"
+    _description = "Purchase Logistics Line"
+
+    order_id = fields.Many2one('purchase.order', ondelete='cascade')
+    product_id = fields.Many2one('product.product', string="Product")
+    remaining_qty = fields.Float(string="Remaining Qty")
+    length = fields.Float(string="Length")
+    width = fields.Float(string="Width")
+    height = fields.Float(string="Height")
