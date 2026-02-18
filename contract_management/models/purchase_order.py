@@ -21,7 +21,6 @@ class PurchaseOrder(models.Model):
         if self.contract_id:
             logistics_lines = []
             self.update({
-                'partner_id':self.contract_id.partner_id.id,
                 'contract_no':self.contract_id.contract_no,
             })
 

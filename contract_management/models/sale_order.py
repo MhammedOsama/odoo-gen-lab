@@ -16,11 +16,11 @@ class SaleOrder(models.Model):
             rec.available_product_ids = rec.contract_id.line_ids.mapped('product_id')
 
     @api.onchange('contract_id')
+    @api.constrains('contract_id')
     def _onchange_contract_id(self):
         if self.contract_id:
             logistics_lines = []
             self.update({
-                'partner_id': self.contract_id.partner_id.id,
                 'contract_no': self.contract_id.contract_no,
             })
 
