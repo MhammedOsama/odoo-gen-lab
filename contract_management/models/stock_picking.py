@@ -5,7 +5,7 @@ class StockPicking(models.Model):
     _inherit = "stock.picking"
 
     approval_number = fields.Char(string="Approval Number")
-    is_approved = fields.Boolean(string="Approved", default=True)
+    is_approved = fields.Boolean(string="Approved", default=False)
 
     def _is_import(self):
         """الشحنة استيرادية لو المصدر خارجي"""
@@ -31,10 +31,3 @@ class StockPicking(models.Model):
                 )
 
         return super().button_validate()
-
-    def write(self, vals):
-        # لو حد عدّل المصدر أو الكميات، ارجع is_approved لـ False
-        tracked_fields = {'origin', 'move_ids', 'move_line_ids'}
-        if any(f in vals for f in tracked_fields):
-            vals['is_approved'] = False
-        return super().write(vals)
