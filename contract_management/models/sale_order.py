@@ -6,6 +6,7 @@ class SaleOrder(models.Model):
     _inherit = "sale.order"
 
     contract_id = fields.Many2one('contract.management')
+    contract_no = fields.Char()
     logistics_line_ids = fields.One2many('sale.logistics.line', 'order_id', string="Logistics")
     available_product_ids = fields.Many2many('product.product', compute='_compute_available_product_ids')
 
