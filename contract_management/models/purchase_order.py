@@ -6,12 +6,24 @@ class PurchaseOrder(models.Model):
     _inherit = "purchase.order"
 
     contract_id = fields.Many2one('contract.management')
+    contract_no = fields.Char()
     logistics_line_ids = fields.One2many('purchase.logistics.line', 'order_id', string="Logistics")
+    available_product_ids = fields.Many2many('product.product', compute='_compute_available_product_ids')
+
+    @api.depends('contract_id')
+    def _compute_available_product_ids(self):
+        for rec in self:
+            rec.available_product_ids = rec.contract_id.line_ids.mapped('product_id')
 
     @api.onchange('contract_id')
+    @api.constrains('contract_id')
     def _onchange_contract_id(self):
         if self.contract_id:
             logistics_lines = []
+            self.update({
+                'partner_id':self.contract_id.partner_id.id,
+                'contract_no':self.contract_id.contract_no,
+            })
 
             for contract_line in self.contract_id.line_ids:
                 # سحب نفس المنتجات على logistics
@@ -70,10 +82,11 @@ class PurchaseOrderLine(models.Model):
 
             # تجاوز الكمية
             if line.product_uom_qty > contract_line.remaining_quantity:
-                raise ValidationError(
-                    _("You exceeded the contract quantity for product '%s'. Remaining: %s")
-                    % (line.product_id.name, contract_line.remaining_quantity)
-                )
+                if contract_line.quantity: # لو مدخلتش كمية يبقى كأنها مالانهاية
+                    raise ValidationError(
+                        _("You exceeded the contract quantity for product '%s'. Remaining: %s")
+                        % (line.product_id.name, contract_line.remaining_quantity)
+                    )
 
     def _compute_contract_remaining_qty(self):
         for line in self:
@@ -107,3 +120,9 @@ class PurchaseLogisticsLine(models.Model):
     length = fields.Float(string="Length")
     width = fields.Float(string="Width")
     height = fields.Float(string="Height")
+    volume = fields.Float(string="Volume", compute='_compute_volume', store=True)
+
+    @api.depends('length','width','height')
+    def _compute_volume(self):
+        for rec in self:
+            rec.volume = rec.length * rec.height * rec.width

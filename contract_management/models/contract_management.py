@@ -9,6 +9,7 @@ class ContractManagement(models.Model):
     _inherit = ['mail.thread', 'mail.activity.mixin']
 
     name = fields.Char(default="New", copy=False)
+    contract_no = fields.Char(string="Contract No", copy=False)
 
     contract_type = fields.Selection([
         ('vendor', 'Vendor'),
@@ -21,10 +22,12 @@ class ContractManagement(models.Model):
     before_expiry_in_days = fields.Integer(default=7)
 
     expiry_state = fields.Selection([
+        ('draft', 'Draft'),
         ('running', 'Running'),
         ('expiring', 'Expiring Soon'),
         ('expired', 'Expired')
-    ], compute="_compute_expiry_state", store=True)
+    ],default='draft')
+    is_draft = fields.Boolean(default=True)
 
     line_ids = fields.One2many(
         'contract.management.line',
@@ -33,6 +36,11 @@ class ContractManagement(models.Model):
 
     sale_count = fields.Integer(compute="_compute_counts")
     purchase_count = fields.Integer(compute="_compute_counts")
+
+    def action_run(self):
+        for rec in self:
+            rec.is_draft = False
+            rec._compute_expiry_state()
 
     def _compute_counts(self):
         for rec in self:
@@ -71,20 +79,20 @@ class ContractManagement(models.Model):
     # =========================
     # Expiry Logic
     # =========================
-    @api.depends('contract_expiry_date', 'before_expiry_in_days')
     def _compute_expiry_state(self):
         today = fields.Date.today()
         for rec in self:
-            if not rec.contract_expiry_date:
-                rec.expiry_state = 'running'
-                continue
+            if not rec.is_draft:
+                if not rec.contract_expiry_date:
+                    rec.expiry_state = 'running'
+                    continue
 
-            if today > rec.contract_expiry_date:
-                rec.expiry_state = 'expired'
-            elif (rec.contract_expiry_date - today).days <= rec.before_expiry_in_days:
-                rec.expiry_state = 'expiring'
-            else:
-                rec.expiry_state = 'running'
+                if today > rec.contract_expiry_date:
+                    rec.expiry_state = 'expired'
+                elif (rec.contract_expiry_date - today).days <= rec.before_expiry_in_days:
+                    rec.expiry_state = 'expiring'
+                else:
+                    rec.expiry_state = 'running'
 
     def _cron_check_expiry(self):
         contracts = self.search([])

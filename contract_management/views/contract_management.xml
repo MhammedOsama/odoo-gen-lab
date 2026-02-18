@@ -13,7 +13,9 @@
                 <header>
                     <field name="expiry_state"
                            widget="statusbar"
-                           statusbar_visible="running,expiring,expired"/>
+                           statusbar_visible="draft,running,expiring,expired"/>
+                    <button type="object" name="action_run" string="Run" class="btn btn-primary" invisible="not is_draft"/>
+                    <field name="is_draft" invisible="1"/>
                 </header>
 
                 <sheet>
@@ -40,6 +42,7 @@
                     <div class="oe_title">
                         <h1>
                             <field name="name" readonly="1"/>
+                            <field name="contract_no" readonly="0"/>
                         </h1>
                         <field name="expiry_state"
                                widget="badge"
@@ -86,6 +89,7 @@
         <field name="arch" type="xml">
             <list>
                 <field name="name"/>
+                <field name="contract_no"/>
                 <field name="contract_type"/>
                 <field name="partner_id"/>
                 <field name="contract_expiry_date"/>
@@ -103,6 +107,7 @@
         <field name="arch" type="xml">
             <search>
                 <field name="name"/>
+                <field name="contract_no"/>
                 <field name="partner_id"/>
                 <field name="contract_type"/>
 
