@@ -11,12 +11,11 @@ class SaleOrder(models.Model):
     available_product_ids = fields.Many2many('product.product', compute='_compute_available_product_ids')
     branch_id = fields.Many2one('res.partner', domain="[('parent_id','=', partner_id), ('is_company','=', False)]")    
     branch_ref = fields.Char(compute="_compute_branch_ref", inverse="_inverse_branch_ref", store=True)
-    
+
     @api.onchange('partner_id')
     def _onchange_partner_id_clear_branch(self):
         self.branch_id = False
         self.branch_ref = False
-    
     
     def _inverse_branch_ref(self):
         pass
@@ -24,11 +23,9 @@ class SaleOrder(models.Model):
     @api.depends("branch_id")
     def _compute_branch_ref(self):
         for rec in self:
-            if rec.branch_id and not rec.branch_ref:
+            if rec.branch_id:
                 rec.branch_ref = (
                     rec.branch_id.ref
-                    or rec.branch_id.parent_id.ref
-                    or rec.branch_id.commercial_partner_id.ref
                     or ""
                 )
             elif not rec.branch_id:
@@ -76,6 +73,11 @@ class SaleOrder(models.Model):
                 for line in order.order_line:
                     line._check_contract_quantity()
 
+            # لما الحالة تروح sale هحفظ التاريخ والوقت بتاعها في الفيلد ده علشان هعمل بيه سيرش تحت
+            order.order_line.write({
+                'posted_on': fields.Datetime.now()
+            })
+
         res = super().action_confirm()
 
         for order in self:
@@ -92,6 +94,22 @@ class SaleOrderLine(models.Model):
         string="Remaining Qty",
         compute="_compute_contract_remaining_qty"
     )
+    last_sale_price = fields.Float(
+        string="Last Sale Price",
+        compute='_compute_last_sale_price'
+    )
+    posted_on = fields.Datetime(string="Posted On")
+
+    @api.depends('product_id')
+    def _compute_last_sale_price(self):
+        for rec in self:
+            last_line = self.search([
+                ('product_id', '=', rec.product_id.id),
+                ('order_id.state', '=', 'sale'),
+                ('id', '!=', rec.id),
+            ], order='posted_on desc', limit=1)
+
+            rec.last_sale_price = last_line.price_unit if last_line else 0.0
 
     def _check_contract_quantity(self):
         for line in self:
