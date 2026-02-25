@@ -1,0 +1,39 @@
+<odoo>
+  <record id="account_move_form_tracking" model="ir.ui.view">
+    <field name="name">account.move.form.tracking</field>
+    <field name="model">account.move</field>
+    <field name="inherit_id" ref="account.view_move_form" />
+    <field name="arch" type="xml">
+      <xpath expr="//notebook" position="inside">
+        <page string="Tracking">
+          <group>
+            <group>
+              <field name="upload" />
+              <field name="upload_date" invisible="upload == False" />
+            </group>
+
+            <group>
+              <field name="inspection" />
+              <field name="inspection_date" invisible="inspection == False" />
+            </group>
+
+            <group>
+              <field name="review" />
+              <field name="review_date" invisible="review == False" />
+            </group>
+
+            <group>
+              <field name="payment_link" />
+              <field name="payment_date" invisible="payment_link == False" />
+            </group>
+
+            <group>
+              <field name="cashing" />
+              <field name="cashing_date" invisible="cashing == False" />
+            </group>
+          </group>
+        </page>
+      </xpath>
+    </field>
+  </record>
+</odoo>

@@ -9,7 +9,31 @@ class SaleOrder(models.Model):
     contract_no = fields.Char()
     logistics_line_ids = fields.One2many('sale.logistics.line', 'order_id', string="Logistics")
     available_product_ids = fields.Many2many('product.product', compute='_compute_available_product_ids')
-
+    branch_id = fields.Many2one('res.partner', domain="[('parent_id','=', partner_id), ('is_company','=', False)]")    
+    branch_ref = fields.Char(compute="_compute_branch_ref", inverse="_inverse_branch_ref", store=True)
+    
+    @api.onchange('partner_id')
+    def _onchange_partner_id_clear_branch(self):
+        self.branch_id = False
+        self.branch_ref = False
+    
+    
+    def _inverse_branch_ref(self):
+        pass
+    
+    @api.depends("branch_id")
+    def _compute_branch_ref(self):
+        for rec in self:
+            if rec.branch_id and not rec.branch_ref:
+                rec.branch_ref = (
+                    rec.branch_id.ref
+                    or rec.branch_id.parent_id.ref
+                    or rec.branch_id.commercial_partner_id.ref
+                    or ""
+                )
+            elif not rec.branch_id:
+                rec.branch_ref = False
+        
     @api.depends('contract_id')
     def _compute_available_product_ids(self):
         for rec in self:
