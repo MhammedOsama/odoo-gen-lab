@@ -1,6 +1,6 @@
 {
-    'name': 'Account_management',
-    'summary': 'Account_management',
+    'name': 'Account Management',
+    'summary': 'Account Management',
     'author': "Mohamed Osama",
     'version': '19.1',
     'license': 'AGPL-3',
