@@ -14,9 +14,11 @@
                     <field name="expiry_state"
                         widget="statusbar"
                         statusbar_visible="draft,running,expiring,expired" />
+
                     <button type="object" name="action_run" string="Run" class="btn btn-primary"
-                        invisible="not is_draft" />
-                    <field name="is_draft" invisible="1" />
+                        invisible="expiry_state != 'draft'" />
+
+                    <field name="is_locked" invisible="1" />
                 </header>
 
                 <sheet>
@@ -43,8 +45,9 @@
                     <div class="oe_title">
                         <h1>
                             <field name="name" readonly="1" />
-                            <field name="contract_no" readonly="0" />
+                            <field name="contract_no" readonly="is_locked" />
                         </h1>
+
                         <field name="expiry_state"
                             widget="badge"
                             decoration-success="expiry_state == 'running'"
@@ -52,7 +55,7 @@
                             decoration-danger="expiry_state == 'expired'" />
                     </div>
 
-                    <group readonly="expiry_state == 'expired'">
+                    <group readonly="is_locked">
                         <group>
                             <field name="contract_type" />
                             <field name="partner_id" />
@@ -65,8 +68,8 @@
                     </group>
 
                     <notebook>
-                        <page string="Products">
-                            <field name="line_ids" readonly="expiry_state == 'expired'">
+                        <page string="Products" readonly="is_locked">
+                            <field name="line_ids" readonly="is_locked">
                                 <list editable="bottom">
                                     <field name="product_id" />
                                     <field name="quantity" />
@@ -82,7 +85,7 @@
     </record>
 
     <!-- =========================
-     CONTRACT List VIEW
+    CONTRACT List VIEW
 ========================== -->
     <record id="view_contract_management_list" model="ir.ui.view">
         <field name="name">contract.management.list</field>
@@ -100,7 +103,7 @@
     </record>
 
     <!-- =========================
-     CONTRACT SEARCH VIEW
+    CONTRACT SEARCH VIEW
 ========================== -->
     <record id="view_contract_management_search" model="ir.ui.view">
         <field name="name">contract.management.search</field>
@@ -128,7 +131,7 @@
     </record>
 
     <!-- =========================
-     ACTION
+    ACTION
 ========================== -->
     <record id="action_contract_management" model="ir.actions.act_window">
         <field name="name">Contracts</field>
@@ -137,7 +140,7 @@
     </record>
 
     <!-- =========================
-     MENU
+    MENU
 ========================== -->
     <menuitem id="menu_contract_management_root"
         name="Contract Management"

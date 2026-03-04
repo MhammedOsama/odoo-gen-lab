@@ -19,6 +19,7 @@
         'views/contract_management.xml',
         'views/purchase_order.xml',
         'views/sale_order.xml',
+        'views/res_users_view.xml',
         'views/stock_picking.xml',
         'data/sequence.xml',
         'data/cron.xml',

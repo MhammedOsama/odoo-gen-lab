@@ -1,6 +1,5 @@
 from odoo import models, fields, api, _
 from odoo.exceptions import ValidationError
-from datetime import date, timedelta
 
 
 class ContractManagement(models.Model):
@@ -26,21 +25,49 @@ class ContractManagement(models.Model):
         ('running', 'Running'),
         ('expiring', 'Expiring Soon'),
         ('expired', 'Expired')
-    ],default='draft')
-    is_draft = fields.Boolean(default=True)
+    ], default='draft', compute="_compute_expiry_state", store=True)
 
-    line_ids = fields.One2many(
-        'contract.management.line',
-        'contract_id'
-    )
+
+    line_ids = fields.One2many('contract.management.line', 'contract_id')
 
     sale_count = fields.Integer(compute="_compute_counts")
     purchase_count = fields.Integer(compute="_compute_counts")
 
+    # >>> used by XML to make fields readonly when locked
+    is_locked = fields.Boolean(compute="_compute_is_locked", store=False)
+
+    def _compute_is_locked(self):
+        for rec in self:
+            rec.is_locked = (
+                rec.expiry_state != 'draft'
+                and not self.env.user.can_edit_contract_after_run
+            )
+
+    def unlink(self):
+        for rec in self:
+            if rec.expiry_state != 'draft':
+                raise ValidationError(_("You can only delete contracts in Draft state."))
+        return super().unlink()
+
+    # >>> Lock editing after Draft (except authorized user)
+    def _user_can_edit_after_run(self):
+        return bool(self.env.user.can_edit_contract_after_run)
+
+    def write(self, vals):
+        # Allowed keys even when locked (useful for cron/state updates)
+        allowed_when_locked = {'expiry_state'}
+
+        for rec in self:
+            if rec.expiry_state != 'draft' and not self._user_can_edit_after_run():
+                if set(vals.keys()) - allowed_when_locked:
+                    raise ValidationError(_("This contract is locked after Run. Only authorized users can edit it."))
+
+        return super().write(vals)
+
+    # >>> Run now sets state to running (no is_draft anymore)
     def action_run(self):
         for rec in self:
-            rec.is_draft = False
-            rec._compute_expiry_state()
+            rec.expiry_state = 'running'
 
     def _compute_counts(self):
         for rec in self:
@@ -76,27 +103,31 @@ class ContractManagement(models.Model):
                 vals['name'] = self.env['ir.sequence'].next_by_code('contract.management')
         return super().create(vals_list)
 
-    # =========================
-    # Expiry Logic
-    # =========================
+    # >>> CHANGED: true computed logic with depends
+    @api.depends('contract_expiry_date', 'before_expiry_in_days', 'expiry_state')
     def _compute_expiry_state(self):
         today = fields.Date.today()
         for rec in self:
-            if not rec.is_draft:
-                if not rec.contract_expiry_date:
-                    rec.expiry_state = 'running'
-                    continue
+            # draft stays draft until Run
+            if rec.expiry_state == 'draft':
+                continue
 
-                if today > rec.contract_expiry_date:
-                    rec.expiry_state = 'expired'
-                elif (rec.contract_expiry_date - today).days <= rec.before_expiry_in_days:
-                    rec.expiry_state = 'expiring'
-                else:
-                    rec.expiry_state = 'running'
+            if not rec.contract_expiry_date:
+                rec.expiry_state = 'running'
+                continue
+
+            if today > rec.contract_expiry_date:
+                rec.expiry_state = 'expired'
+            elif (rec.contract_expiry_date - today).days <= rec.before_expiry_in_days:
+                rec.expiry_state = 'expiring'
+            else:
+                rec.expiry_state = 'running'
 
     def _cron_check_expiry(self):
         contracts = self.search([])
+        # trigger recompute on stored compute field
         contracts._compute_expiry_state()
+
 
 class ContractManagementLine(models.Model):
     _name = "contract.management.line"
@@ -108,26 +139,36 @@ class ContractManagementLine(models.Model):
         ondelete='cascade'
     )
 
-    product_id = fields.Many2one(
-        'product.product',
-        required=True
-    )
-
+    product_id = fields.Many2one('product.product', required=True)
     quantity = fields.Float(required=True)
 
-    consumed_quantity = fields.Float(
-        compute="_compute_consumed_quantity",
-        store=True
-    )
+    consumed_quantity = fields.Float(compute="_compute_consumed_quantity", store=True)
+    remaining_quantity = fields.Float(compute="_compute_remaining_quantity", store=True)
 
-    remaining_quantity = fields.Float(
-        compute="_compute_remaining_quantity",
-        store=True
-    )
+    # >>> ADDED: Lock editing contract lines after Draft
+    def _user_can_edit_after_run(self):
+        return bool(self.env.user.can_edit_contract_after_run)
 
-    # =========================
-    # كمية مستخدمة
-    # =========================
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            contract = self.env['contract.management'].browse(vals.get('contract_id'))
+            if contract and contract.expiry_state != 'draft' and not self._user_can_edit_after_run():
+                raise ValidationError(_("You can't add lines after Run unless you have permission."))
+        return super().create(vals_list)
+
+    def write(self, vals):
+        for rec in self:
+            if rec.contract_id.expiry_state != 'draft' and not self._user_can_edit_after_run():
+                raise ValidationError(_("You can't modify contract lines after Run unless you have permission."))
+        return super().write(vals)
+
+    def unlink(self):
+        for rec in self:
+            if rec.contract_id.expiry_state != 'draft' and not self._user_can_edit_after_run():
+                raise ValidationError(_("You can't delete lines after Run unless you have permission."))
+        return super().unlink()
+
     @api.depends('contract_id', 'product_id')
     def _compute_consumed_quantity(self):
         for rec in self:

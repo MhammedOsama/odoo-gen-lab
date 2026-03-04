@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+  <record id="view_users_form_inherit_contract_edit" model="ir.ui.view">
+    <field name="name">res.users.form.inherit.contract.edit</field>
+    <field name="model">res.users</field>
+    <field name="inherit_id" ref="base.view_users_form" />
+    <field name="arch" type="xml">
+
+      <xpath expr="//form/sheet" position="inside">
+        <group string="Contracts">
+          <field name="can_edit_contract_after_run" />
+        </group>
+      </xpath>
+
+    </field>
+  </record>
+</odoo>
