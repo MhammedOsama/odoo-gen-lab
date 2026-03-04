@@ -73,3 +73,26 @@ class PurchaseOrderLine(models.Model):
     _inherit = "purchase.order.line"
 
     lot_ids = fields.Many2many('stock.lot')
+
+    def write(self, vals):
+        res = super().write(vals)
+
+        if 'lot_ids' in vals:
+            for line in self:
+                order = line.order_id
+                # نشتغل بس لو confirmed
+                if order.state not in ['purchase', 'done']:
+                    continue
+
+                for picking in order.picking_ids.filtered(lambda p: p.state != 'cancel'):
+                    for move in picking.move_ids.filtered(
+                        lambda m: m.product_id == line.product_id
+                    ):
+                        # الجزئية دي غلط علشان في الشاشة بتاعة stock move بيقول انه استلم حاجات بس stock move line مستلم حاجات تانية
+                        # الصح اننا نعدل stock move line وده مش هينفع علشان اتحولت done
+                        move.filtered(
+                            lambda m: m.product_id == line.product_id
+                        ).write({
+                            'lot_ids': line.lot_ids.ids
+                        })
+        return res

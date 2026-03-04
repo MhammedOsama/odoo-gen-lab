@@ -13,7 +13,7 @@ class PurchaseOrder(models.Model):
     @api.depends('contract_id')
     def _compute_available_product_ids(self):
         for rec in self:
-            rec.available_product_ids = rec.contract_id.line_ids.mapped('product_id')
+            rec.available_product_ids = rec.contract_id.line_ids.mapped('product_id') if rec.contract_id else self.env['product.product'].search([])
 
     @api.onchange('contract_id')
     @api.constrains('contract_id')
@@ -21,7 +21,8 @@ class PurchaseOrder(models.Model):
         if self.contract_id:
             logistics_lines = []
             self.update({
-                'contract_no':self.contract_id.contract_no,
+                'contract_no': self.contract_id.contract_no,
+                'order_line': False,
             })
 
             for contract_line in self.contract_id.line_ids:

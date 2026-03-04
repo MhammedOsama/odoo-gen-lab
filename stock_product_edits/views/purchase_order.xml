@@ -9,7 +9,7 @@
 
             <!-- داخل جدول الـ order lines -->
             <xpath expr="//field[@name='order_line']/list/field[@name='product_qty']" position="after">
-                <field name="lot_ids" widget="many2many_tags" required="1" context="{'default_product_id': product_id}" options="{'no_quick_create':True}"/>
+                <field name="lot_ids" widget="many2many_tags" context="{'default_product_id': product_id}" options="{'no_quick_create':True}"/>
 
             </xpath>
 
