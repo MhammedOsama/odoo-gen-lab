@@ -15,6 +15,8 @@
     'data': [
         'security/ir.model.access.csv',
         # 'report/',
+        'report/contract_report.xml',
+        'report/contract_report_templates.xml',
         # 'wizard/',
         'views/contract_management.xml',
         'views/purchase_order.xml',

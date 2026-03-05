@@ -27,7 +27,6 @@ class ContractManagement(models.Model):
         ('expired', 'Expired')
     ], default='draft', compute="_compute_expiry_state", store=True)
 
-
     line_ids = fields.One2many('contract.management.line', 'contract_id')
 
     sale_count = fields.Integer(compute="_compute_counts")
@@ -140,7 +139,20 @@ class ContractManagementLine(models.Model):
     )
 
     product_id = fields.Many2one('product.product', required=True)
-    quantity = fields.Float(required=True)
+
+    # الكمية الأساسية
+    quantity = fields.Float(required=True, default=1.0)
+
+    # >>> ADDED FIELDS (مطلوبين في النوتبوك)
+    unit_price = fields.Float(string="Unit Price", default=0.0)
+    discount = fields.Float(string="Discount %", default=0.0)   # نسبة % (0..100)
+    bonus_qty = fields.Float(string="Bonus Qty", default=0.0)
+
+    # إجمالي الكمية = الكمية + البونص
+    total_qty = fields.Float(string="Total Qty", compute="_compute_total_qty", store=True)
+
+    # (اختياري) إجمالي قيمة السطر بعد الخصم = quantity * unit_price * (1 - discount/100)
+    subtotal = fields.Float(string="Subtotal", compute="_compute_subtotal", store=True)
 
     consumed_quantity = fields.Float(compute="_compute_consumed_quantity", store=True)
     remaining_quantity = fields.Float(compute="_compute_remaining_quantity", store=True)
@@ -169,6 +181,23 @@ class ContractManagementLine(models.Model):
                 raise ValidationError(_("You can't delete lines after Run unless you have permission."))
         return super().unlink()
 
+    # ===== Computes الجديدة =====
+    @api.depends('quantity', 'bonus_qty')
+    def _compute_total_qty(self):
+        for rec in self:
+            rec.total_qty = (rec.quantity or 0.0) + (rec.bonus_qty or 0.0)
+
+    @api.depends('quantity', 'unit_price', 'discount')
+    def _compute_subtotal(self):
+        for rec in self:
+            qty = rec.quantity or 0.0
+            price = rec.unit_price or 0.0
+            disc = rec.discount or 0.0
+            # حماية بسيطة
+            disc = max(0.0, min(100.0, disc))
+            rec.subtotal = qty * price * (1 - (disc / 100.0))
+
+    # ===== Computes الاستهلاك/المتبقي زي ما هي =====
     @api.depends('contract_id', 'product_id')
     def _compute_consumed_quantity(self):
         for rec in self:
@@ -196,4 +225,4 @@ class ContractManagementLine(models.Model):
     @api.depends('quantity', 'consumed_quantity')
     def _compute_remaining_quantity(self):
         for rec in self:
-            rec.remaining_quantity = rec.quantity - rec.consumed_quantity
+            rec.remaining_quantity = (rec.quantity or 0.0) - (rec.consumed_quantity or 0.0)

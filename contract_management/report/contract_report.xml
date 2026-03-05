@@ -1,0 +1,10 @@
+<odoo>
+  <record id="action_report_contract_management" model="ir.actions.report">
+    <field name="name">Contract PDF</field>
+    <field name="model">contract.management</field>
+    <field name="report_type">qweb-pdf</field>
+    <field name="report_name">contract_management.report_contract_management_pdf</field>
+    <field name="report_file">contract_management.report_contract_management_pdf</field>
+    <field name="print_report_name">'Contract - %s' % (object.contract_no or object.name)</field>
+  </record>
+</odoo>
