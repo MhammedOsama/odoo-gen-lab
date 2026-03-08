@@ -125,15 +125,15 @@ class SaleOrderLine(models.Model):
         for rec in self:
             rec.total_qty = (rec.product_uom_qty or 0.0) + (rec.bonus_qty or 0.0)
 
-    # @api.constrains('cost_price', 'price_unit')
-    # def _check_prices(self):
-    #     for rec in self:
-    #         if not rec.has_skip_prices_validation:
-    #             if rec.cost_price > rec.price_unit:
-    #                 raise ValidationError(_(
-    #                     "You cannot save this order because the Unit Price is lower than the Cost Price. "
-    #                     "Please contact your manager to request approval."
-    #                 ))
+    @api.constrains('cost_price', 'price_unit')
+    def _check_prices(self):
+        for rec in self:
+            if not rec.has_skip_prices_validation:
+                if rec.cost_price > rec.price_unit:
+                    raise ValidationError(_(
+                        "You cannot save this order because the Unit Price is lower than the Cost Price. "
+                        "Please contact your manager to request approval."
+                    ))
 
     @api.depends('product_id')
     def _compute_last_sale_price(self):
