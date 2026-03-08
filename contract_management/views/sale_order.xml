@@ -31,8 +31,8 @@
                     <field name="available_product_ids" invisible="1"/>
                 </xpath>
 
-                <!-- page logistics -->
                 <xpath expr="//notebook" position="inside">
+                    <!-- page logistics -->
                     <page string="Logistics">
                         <field name="logistics_line_ids">
                             <list editable="bottom" create="0" delete="0">
@@ -47,10 +47,16 @@
                     </page>
                 </xpath>
 
+                <!-- page sale order lines -->
                 <xpath expr="//field[@name='order_line']/list/field[@name='price_unit']" position="after">
-                    <field name="last_sale_price" readonly="1" optional="hide"/>
+                    <field name="last_sale_price" readonly="1" optional="show"/>
                     <field name="contract_remaining_qty" invisible="1"/>
                     <field name="posted_on" readonly="1" optional="hide"/>
+                    <field name="bonus_qty" optional="show"/>
+                    <field name="total_qty" optional="show"/>
+                    <field name="contract_id" optional="show"/>
+                    <field name="cost_price" optional="show"/>
+                    <field name="has_skip_prices_validation" column_invisible="1"/>
                 </xpath>
 
             </field>

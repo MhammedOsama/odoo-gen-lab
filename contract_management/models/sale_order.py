@@ -5,8 +5,8 @@ from odoo.exceptions import ValidationError
 class SaleOrder(models.Model):
     _inherit = "sale.order"
 
-    contract_id = fields.Many2one('contract.management')
-    contract_no = fields.Char()
+    contract_id = fields.Many2one('contract.management', string="Contract")
+    contract_no = fields.Char(string="Contract No")
     logistics_line_ids = fields.One2many('sale.logistics.line', 'order_id', string="Logistics")
     available_product_ids = fields.Many2many('product.product', compute='_compute_available_product_ids')
     branch_id = fields.Many2one('res.partner', domain="[('parent_id','=', partner_id), ('is_company','=', False)]")    
@@ -79,6 +79,9 @@ class SaleOrder(models.Model):
             })
 
         res = super().action_confirm()
+        self.picking_ids.write({
+            'state': 'draft'
+        })
 
         for order in self:
             if order.contract_id:
@@ -99,15 +102,52 @@ class SaleOrderLine(models.Model):
         compute='_compute_last_sale_price'
     )
     posted_on = fields.Datetime(string="Posted On")
+    bonus_qty = fields.Float(string="Bonus Qty", default=0.0)
+    total_qty = fields.Float(string="Total Qty", compute="_compute_total_qty", store=True)
+    contract_id = fields.Many2one('contract.management', string="Contract")
+    cost_price = fields.Float(string="Cost Price", compute="_compute_cost_price", store=True)
+    has_skip_prices_validation = fields.Boolean(compute='_compute_has_skip_prices_validation')
+
+    def _compute_has_skip_prices_validation(self):
+        for rec in self:
+            rec.has_skip_prices_validation = self.env.user.has_group('contract_management.skip_prices_validation')
+
+    @api.depends('product_id')
+    def _compute_cost_price(self):
+        for line in self:
+            if line.product_id:
+                line.cost_price = line.product_id.standard_price
+            else:
+                line.cost_price = 0
+
+    @api.depends('product_uom_qty', 'bonus_qty')
+    def _compute_total_qty(self):
+        for rec in self:
+            rec.total_qty = (rec.product_uom_qty or 0.0) + (rec.bonus_qty or 0.0)
+
+    @api.constrains('cost_price', 'price_unit')
+    def _check_prices(self):
+        for rec in self:
+            if not rec.has_skip_prices_validation:
+                if rec.cost_price > rec.price_unit:
+                    raise ValidationError(_(
+                        "You cannot save this order because the Unit Price is lower than the Cost Price. "
+                        "Please contact your manager to request approval."
+                    ))
 
     @api.depends('product_id')
     def _compute_last_sale_price(self):
         for rec in self:
+            if not rec.product_id:
+                rec.last_sale_price = 0
+                continue
+
             last_line = self.search([
                 ('product_id', '=', rec.product_id.id),
                 ('order_id.state', '=', 'sale'),
                 ('id', '!=', rec.id),
-            ], order='posted_on desc', limit=1)
+                ('posted_on', '!=', False),
+            ], order='posted_on desc, id desc', limit=1)
 
             rec.last_sale_price = last_line.price_unit if last_line else 0.0
 
@@ -127,7 +167,7 @@ class SaleOrderLine(models.Model):
                     % line.product_id.name
                 )
 
-            if line.product_uom_qty > contract_line.remaining_quantity:
+            if line.total_qty > contract_line.remaining_quantity:
                 if contract_line.quantity: # لو مدخلتش كمية يبقى كأنها مالانهاية
                     raise ValidationError(
                         _("You exceeded the contract quantity for product '%s'. Remaining: %s")

@@ -7,5 +7,9 @@
             <field name="comment">Access to confirm button in contacts.
             </field>
         </record>
+
+        <record id="skip_prices_validation" model="res.groups">
+            <field name="name">Manager can skip prices validation</field>
+        </record>
     </data>
 </odoo>
