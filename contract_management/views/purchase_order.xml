@@ -16,8 +16,8 @@
 
                 <!-- فيلد العقد تحت العملة -->
                 <xpath expr="//field[@name='currency_id']" position="after">
-                    <field name="contract_id"
-                        domain="[('contract_type','=','vendor'),('expiry_state','!=','expired')]" />
+                    <field name="contract_ids"
+                        domain="[('contract_type','=','vendor'),('expiry_state','!=','expired')]" widget="many2many_tags"/>
                     <field name="contract_no" readonly="1" />
                     <field name="available_product_ids" invisible="1" />
                 </xpath>
@@ -27,12 +27,48 @@
                     <page string="Logistics">
                         <field name="logistics_line_ids">
                             <list editable="bottom" create="0" delete="0">
+                                 <!-- بيانات المنتج -->
                                 <field name="product_id" readonly="1" force_save="1" />
-                                <field name="remaining_qty" readonly="1" force_save="1" />
-                                <field name="length" />
-                                <field name="width" />
-                                <field name="height" />
-                                <field name="volume" />
+                                <field name="carton_qty"/>
+                                <field name="carton_weight"/>
+
+                                <!-- أبعاد الكرتونة -->
+                                <field name="length"/>
+                                <field name="width"/>
+                                <field name="height"/>
+
+                                <!-- الحجم -->
+                                <field name="carton_volume" readonly="1" optional="show"/>
+                                <field name="total_volume" readonly="1" optional="show"/>
+
+                                <!-- الوزن -->
+                                <field name="total_weight" readonly="1" optional="show"/>
+
+                                <!-- الحاوية -->
+                                <field name="container_type" readonly="1" optional="show"/>
+                                <field name="containers_needed" readonly="1" optional="show"/>
+                                <field name="max_weight" readonly="1" optional="show"/>
+
+                                <!-- الفراغ -->
+                                <field name="vacancy_ratio" readonly="1" widget="percentage" optional="show"/>
+                                <field name="empty_volume" readonly="1" optional="show"/>
+                                <field name="empty_weight" readonly="1" optional="show"/>
+
+                                <!-- الكراتين -->
+                                <field name="remaining_cartons" readonly="1" optional="show"/>
+                                <field name="complement_cartons" readonly="1" optional="show"/>
+
+                                <!-- التقييم -->
+                                <field name="complement_suitable" readonly="1" optional="show"/>
+                                <field name="utilization_ratio" readonly="1" optional="show"/>
+
+                                <!-- فيلدات إضافية -->
+                                <field name="info" optional="show"/>
+                                <field name="target_vacancy" optional="hide"/>
+                                <field name="remaining_qty" optional="hide"/>
+                                <field name="contract_line_id" optional="hide"/>
+                                <field name="order_id" optional="hide"/>
+
                             </list>
                         </field>
                     </page>

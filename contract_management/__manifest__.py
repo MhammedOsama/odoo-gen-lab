@@ -22,6 +22,8 @@
         'views/purchase_order.xml',
         'views/sale_order.xml',
         'views/res_users_view.xml',
+        'views/res_partner_category.xml',
+        'views/res_partner.xml',
         'views/stock_picking.xml',
         'data/sequence.xml',
         'data/cron.xml',

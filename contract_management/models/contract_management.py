@@ -74,7 +74,7 @@ class ContractManagement(models.Model):
                 ('contract_id', '=', rec.id)
             ])
             rec.purchase_count = self.env['purchase.order'].search_count([
-                ('contract_id', '=', rec.id)
+                ('contract_ids', 'in', rec.id)
             ])
 
     def action_view_sales(self):
@@ -92,7 +92,7 @@ class ContractManagement(models.Model):
             'name': 'Purchases',
             'res_model': 'purchase.order',
             'view_mode': 'list,form',
-            'domain': [('contract_id', '=', self.id)]
+            'domain': [('contract_ids', 'in', self.id)]
         }
 
     @api.model_create_multi
@@ -199,7 +199,7 @@ class ContractManagementLine(models.Model):
 
             if contract.contract_type == 'vendor':
                 lines = self.env['purchase.order.line'].search([
-                    ('order_id.contract_id', '=', contract.id),
+                    ('order_id.contract_ids', 'in', contract.id),
                     ('product_id', '=', rec.product_id.id),
                     ('order_id.state', 'in', ['purchase', 'done']),
                 ])
