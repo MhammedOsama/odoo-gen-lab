@@ -72,9 +72,49 @@
                             </list>
                         </field>
                     </page>
+
+                    <!-- page بيانات الشحنة -->
+                    <page string="بيانات الشحنة">
+                        <group>
+                            <group string="بيانات الفاتورة والشحن">
+                                <field name="approval_invoice_no"/>
+                                <field name="bill_of_lading_no"/>
+                                <field name="shipping_company"/>
+                                <field name="customs_broker"/>
+                            </group>
+                            <group string="بيانات الاستيراد">
+                                <field name="due_date"/>
+                                <field name="contract_type"/>
+                                <field name="import_approval_no"/>
+                                <field name="nafeza_no"/>
+                            </group>
+                        </group>
+                    </page>
+
                 </xpath>
 
             </field>
         </record>
+
+        <!-- إضافة الفيلدات في list view -->
+        <record id="view_purchase_order_list_inherit_shipment" model="ir.ui.view">
+            <field name="name">purchase.order.list.inherit.shipment</field>
+            <field name="model">purchase.order</field>
+            <field name="inherit_id" ref="purchase.purchase_order_kpis_tree"/>
+            <field name="arch" type="xml">
+                <xpath expr="//list" position="inside">
+                    <field name="approval_invoice_no" optional="hide"/>
+                    <field name="bill_of_lading_no" optional="hide"/>
+                    <field name="shipping_company" optional="hide"/>
+                    <field name="customs_broker" optional="hide"/>
+                    <field name="due_date" optional="hide"/>
+                    <field name="contract_type" optional="hide"/>
+                    <field name="import_approval_no" optional="hide"/>
+                    <field name="nafeza_no" optional="hide"/>
+                </xpath>
+            </field>
+        </record>
+
+
     </data>
 </odoo>

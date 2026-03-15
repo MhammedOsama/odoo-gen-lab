@@ -29,6 +29,16 @@ class PurchaseOrder(models.Model):
     logistics_line_ids = fields.One2many('purchase.logistics.line', 'order_id', string="Logistics")
     available_product_ids = fields.Many2many('product.product', compute='_compute_available_product_ids')
 
+    # ===== بيانات الشحنة =====
+    approval_invoice_no = fields.Char(string="رقم فاتورة الموافقة")
+    bill_of_lading_no = fields.Char(string="رقم بوليصة الشحن")
+    shipping_company = fields.Char(string="شركة الشحن")
+    customs_broker = fields.Char(string="المخلص الجمركي")
+    due_date = fields.Date(string="تاريخ الاستحقاق")
+    contract_type = fields.Char(string="نوع التعاقد")
+    import_approval_no = fields.Char(string="رقم الموافقة الاستيرادية")
+    nafeza_no = fields.Char(string="رقم النافذة")
+
     @api.depends('contract_ids')
     def _compute_contract_no(self):
         for rec in self:
