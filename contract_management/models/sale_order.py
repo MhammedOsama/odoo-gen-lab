@@ -9,26 +9,27 @@ class SaleOrder(models.Model):
     contract_no = fields.Char(string="Contract No")
     logistics_line_ids = fields.One2many('sale.logistics.line', 'order_id', string="Logistics")
     available_product_ids = fields.Many2many('product.product', compute='_compute_available_product_ids')
-    branch_id = fields.Many2one('res.partner', domain="[('parent_id','=', partner_id), ('is_company','=', False)]")    
+    branch_id = fields.Many2one('res.partner', domain="[('parent_id','=', partner_id), ('is_company','=', False)]")
+    hospital_id = fields.Many2one('res.partner')
     branch_ref = fields.Char(compute="_compute_branch_ref", inverse="_inverse_branch_ref", store=True)
 
     @api.onchange('partner_id')
     def _onchange_partner_id_clear_branch(self):
         self.branch_id = False
         self.branch_ref = False
-    
+
     def _inverse_branch_ref(self):
         pass
     
-    @api.depends("branch_id")
+    @api.depends("hospital_id")
     def _compute_branch_ref(self):
         for rec in self:
-            if rec.branch_id:
+            if rec.hospital_id:
                 rec.branch_ref = (
-                    rec.branch_id.ref
+                    rec.hospital_id.ref
                     or ""
                 )
-            elif not rec.branch_id:
+            elif not rec.hospital_id:
                 rec.branch_ref = False
         
     @api.depends('contract_id')
@@ -103,6 +104,7 @@ class SaleOrderLine(models.Model):
     )
     posted_on = fields.Datetime(string="Posted On")
     bonus_qty = fields.Float(string="Bonus Qty", default=0.0)
+    qty = fields.Float(string="quantity", default=0.0)
     total_qty = fields.Float(string="Total Qty", compute="_compute_total_qty", store=True)
     contract_id = fields.Many2one('contract.management', string="Contract")
     cost_price = fields.Float(string="Cost Price", compute="_compute_cost_price", store=True)

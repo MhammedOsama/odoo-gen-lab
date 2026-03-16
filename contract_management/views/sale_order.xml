@@ -15,9 +15,14 @@
                 <!-- Branch + Branch Ref (ثابت قبل/بعد confirm) -->
                 <xpath expr="//sheet//field[@name='partner_id'][1]" position="after">
                     <field name="branch_id"
-                           placeholder="Branch / Hospital"
+                           placeholder="Branch"
                            domain="[('parent_id','=', partner_id)]"
                            context="{'branch_only_name': True}"
+                           options="{'no_create': True}"
+                           readonly="state in ('sale','cancel')"/>
+                    <field name="hospital_id"
+                           placeholder="Hospital"
+                           domain="[('parent_id','=', branch_id)]"
                            options="{'no_create': True}"
                            readonly="state in ('sale','cancel')"/>
                     <field name="branch_ref" readonly="1"/>
