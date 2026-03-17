@@ -4,6 +4,12 @@
     <field name="model">account.move</field>
     <field name="inherit_id" ref="account.view_move_form" />
     <field name="arch" type="xml">
+
+      <xpath expr="//field[@name='invoice_line_ids']//field[@name='price_unit']" position="after">
+        <field name="lot_ids" widget="many2many_tags" optional="show" />
+        <field name="expiration_dates" optional="show" />
+      </xpath>
+
       <xpath expr="//notebook" position="inside">
         <page string="Tracking">
           <group>
@@ -34,6 +40,7 @@
           </group>
         </page>
       </xpath>
+
     </field>
   </record>
 </odoo>
