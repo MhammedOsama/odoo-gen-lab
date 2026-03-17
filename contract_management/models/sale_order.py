@@ -104,7 +104,6 @@ class SaleOrderLine(models.Model):
     )
     posted_on = fields.Datetime(string="Posted On")
     bonus_qty = fields.Float(string="Bonus Qty", default=0.0)
-    qty = fields.Float(string="quantity", default=0.0)
     total_qty = fields.Float(string="Total Qty", compute="_compute_total_qty", store=True)
     contract_id = fields.Many2one('contract.management', string="Contract")
     cost_price = fields.Float(string="Cost Price", compute="_compute_cost_price", store=True)

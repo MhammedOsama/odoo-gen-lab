@@ -4,30 +4,55 @@ from odoo.exceptions import ValidationError
 class StockPicking(models.Model):
     _inherit = "stock.picking"
 
-    approval_number = fields.Char(string="Approval Number")
-    is_approved = fields.Boolean(string="Approved", default=False)
-
-    def _is_import(self):
-        """الشحنة استيرادية لو المصدر خارجي"""
-        # return self.location_id.usage == 'supplier'
-        return self.picking_type_code == 'incoming'
-
-    def action_approve(self):
-        self.is_approved = True
-
     def button_validate(self):
         for picking in self:
-            # لو استيرادية، رقم الموافقة اجباري
-            if picking._is_import() and not picking.approval_number:
-                raise ValidationError(
-                    _("Approval Number is required for import shipments.")
+
+            # تحقق من الكميات لو delivery
+            if picking.picking_type_code != 'outgoing':
+                continue
+
+            sale_order = picking.sale_id
+            if not sale_order:
+                continue
+
+            for move in picking.move_ids:
+                sale_line = move.sale_line_id
+                if not sale_line:
+                    continue
+
+                previous_received = sum(
+                    m.quantity
+                    for m in sale_line.move_ids
+                    if m.state == 'done' and m.id != move.id
                 )
 
-            # تحقق من الموافقة على التعديلات
-            # الموافقة بتتعطي عن طريق اليوزر اللي معاه حروب مدير المشتريات لكن لو عايزها بجروب مختلف تتعمل عادي مش مشكلة
-            if not picking.is_approved:
-                raise ValidationError(
-                    _("This shipment requires approval before confirmation. Please contact the authorized person.")
+                current_qty = move.quantity
+                total = previous_received + current_qty
+
+                if total > sale_line.product_uom_qty:
+                    raise ValidationError(
+                        _("المنتج '%s' سيتجاوز الكمية المطلوبة!\n"
+                          "الكمية المطلوبة: %s\n"
+                          "إجمالي الكمية المستلمة سيكون: %s")
+                        % (
+                            sale_line.product_id.name,
+                            sale_line.product_uom_qty,
+                            total,
+                        )
+                    )
+
+            # إشعار لليوزر بتاع المبيعات
+            sale_user = sale_order.user_id
+            if sale_user:
+                activity_type = self.env.ref('mail.mail_activity_data_todo')
+                sale_order.activity_schedule(
+                    activity_type_id=activity_type.id,
+                    summary=_("تم تأكيد شحنة"),
+                    note=_("تم تأكيد الشحنة <b>%s</b> المرتبطة بأمر البيع <b>%s</b>.") % (
+                        picking.name,
+                        sale_order.name,
+                    ),
+                    user_id=sale_user.id,
                 )
 
         return super().button_validate()

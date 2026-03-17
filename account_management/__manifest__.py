@@ -7,7 +7,8 @@
     'sequence': 1,
     'depends': [
         'base',
-        "account"
+        "account",
+        "accountant",
     ],
     'data': [
         "security/ir.model.access.csv",
