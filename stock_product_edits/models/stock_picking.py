@@ -1,9 +1,11 @@
-from odoo import models, _
+from odoo import models, _, fields
 from odoo.exceptions import ValidationError
 
 
 class StockPicking(models.Model):
     _inherit = "stock.picking"
+
+    ACCOUNTANT_EMAIL = "mohamed.accountant@company.com"
 
     def _get_or_create_manual_lot(self, move):
         self.ensure_one()
@@ -37,7 +39,7 @@ class StockPicking(models.Model):
                 if not move.product_id or not move.manual_lot_name:
                     continue
 
-                # اشتغل فقط على المنتجات اللي عليها تتبع باللوت
+                # اشتغل فقط على المنتجات اللي عليها تتبع باللوت أو السيريال
                 if move.product_id.tracking not in ('lot', 'serial'):
                     continue
 
@@ -45,8 +47,7 @@ class StockPicking(models.Model):
                 if not lot:
                     continue
 
-                # في السيناريو بتاعك: كل line = lot واحد
-                # هنحاول نستخدم move line موجود، ولو مش موجود نعمل واحد
+                # كل line = lot واحد
                 target_mls = move.move_line_ids.filtered(
                     lambda ml: not ml.lot_id and not ml.lot_name
                 )
@@ -70,8 +71,107 @@ class StockPicking(models.Model):
                         'qty_done': qty_to_set,
                     })
 
+    def _is_customer_return(self):
+        self.ensure_one()
+        return (
+            self.state == 'done'
+            and self.picking_type_id.code == 'incoming'
+            and self.origin
+            and 'Return of' in self.origin
+        )
+    
+
+
+    def _get_accountant_user(self):
+        email = (self.ACCOUNTANT_EMAIL or '').strip()
+        if not email:
+            return self.env['res.users']
+
+        user = self.env['res.users'].search([
+            ('email', '=', email)
+        ], limit=1)
+
+        if not user:
+            user = self.env['res.users'].search([
+                ('partner_id.email', '=', email)
+            ], limit=1)
+
+        return user
+
+    def _notify_specific_accountant_inbox(self):
+        accountant_user = self._get_accountant_user()
+        if not accountant_user or not accountant_user.partner_id:
+            return
+
+        for picking in self:
+            if not picking._is_customer_return():
+                continue
+
+            body = _(
+                "Customer return <b>%s</b> has been completed. "
+                "Please review it and create a credit note if applicable."
+            ) % picking.name
+
+            existing_message = self.env['mail.message'].search([
+                ('model', '=', 'stock.picking'),
+                ('res_id', '=', picking.id),
+                ('message_type', '=', 'comment'),
+                ('body', '=', body),
+            ], limit=1)
+
+            if existing_message:
+                continue
+
+            picking.message_post(
+                body=body,
+                message_type='comment',
+                subtype_xmlid='mail.mt_comment',
+            )
+
+    def _create_accountant_activity(self):
+        accountant_user = self._get_accountant_user()
+        if not accountant_user:
+            return
+
+        activity_type = self.env.ref('mail.mail_activity_data_todo', raise_if_not_found=False)
+        if not activity_type:
+            return
+
+        model_id = self.env['ir.model']._get_id('stock.picking')
+
+        for picking in self:
+            if not picking._is_customer_return():
+                continue
+
+            existing_activity = self.env['mail.activity'].search([
+                ('res_model_id', '=', model_id),
+                ('res_id', '=', picking.id),
+                ('user_id', '=', accountant_user.id),
+                ('summary', '=', 'Customer Return Review'),
+            ], limit=1)
+
+            if existing_activity:
+                continue
+
+            self.env['mail.activity'].create({
+                'activity_type_id': activity_type.id,
+                'summary': 'Customer Return Review',
+                'note': _(
+                    "Customer return %s has been completed. "
+                    "Please review and create a credit note if applicable."
+                ) % picking.name,
+                'user_id': accountant_user.id,
+                'res_id': picking.id,
+                'res_model_id': model_id,
+                'date_deadline': fields.Date.today(),
+            })
+
     def button_validate(self):
         for picking in self:
+            print("PICKING:", picking.name)
+            print("STATE BEFORE SUPER:", picking.state)
+            print("SOURCE:", picking.location_id.display_name, picking.location_id.usage)
+            print("DEST:", picking.location_dest_id.display_name, picking.location_dest_id.usage)
             for move in picking.move_ids:
                 if move.product_id and move.product_id.tracking in ('lot', 'serial'):
                     if not move.manual_lot_name:
@@ -81,4 +181,11 @@ class StockPicking(models.Model):
 
             picking._apply_manual_lot_on_move_lines()
 
-        return super().button_validate()
+        res = super().button_validate()
+
+        done_returns = self.filtered(lambda p: p.state == 'done' and p._is_customer_return())
+        if done_returns:
+            done_returns._notify_specific_accountant_inbox()
+            done_returns._create_accountant_activity()
+
+        return res
