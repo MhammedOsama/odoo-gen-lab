@@ -7,6 +7,18 @@ class StockPicking(models.Model):
 
     ACCOUNTANT_EMAIL = "mohamed.accountant@company.com"
 
+    credit_note_id = fields.Many2one(
+        'account.move',
+        string="Credit Note",
+        readonly=True,
+        copy=False,
+    )
+    credit_note_created = fields.Boolean(
+        string="Credit Note Created",
+        default=False,
+        copy=False,
+    )
+
     def _get_or_create_manual_lot(self, move):
         self.ensure_one()
         StockLot = self.env['stock.lot']
@@ -39,7 +51,6 @@ class StockPicking(models.Model):
                 if not move.product_id or not move.manual_lot_name:
                     continue
 
-                # اشتغل فقط على المنتجات اللي عليها تتبع باللوت أو السيريال
                 if move.product_id.tracking not in ('lot', 'serial'):
                     continue
 
@@ -47,7 +58,6 @@ class StockPicking(models.Model):
                 if not lot:
                     continue
 
-                # كل line = lot واحد
                 target_mls = move.move_line_ids.filtered(
                     lambda ml: not ml.lot_id and not ml.lot_name
                 )
@@ -79,8 +89,6 @@ class StockPicking(models.Model):
             and self.origin
             and 'Return of' in self.origin
         )
-    
-
 
     def _get_accountant_user(self):
         email = (self.ACCOUNTANT_EMAIL or '').strip()
@@ -166,12 +174,213 @@ class StockPicking(models.Model):
                 'date_deadline': fields.Date.today(),
             })
 
+    def _get_related_sale_order(self):
+        self.ensure_one()
+
+        print("RETURN PICKING:", self.name)
+        print("RETURN ORIGIN:", self.origin)
+        print("RETURN SALE ID:", self.sale_id)
+
+        if self.sale_id:
+            print("FOUND SALE FROM RETURN:", self.sale_id.name)
+            return self.sale_id
+
+        sale_lines = self.move_ids.mapped('sale_line_id')
+        if sale_lines:
+            print("FOUND SALE FROM RETURN MOVES:", sale_lines[0].order_id.name)
+            return sale_lines[0].order_id
+
+        original_picking_name = (self.origin or '').replace('Return of ', '', 1).strip()
+        print("ORIGINAL PICKING NAME:", original_picking_name)
+
+        if original_picking_name:
+            original_picking = self.env['stock.picking'].sudo().search([
+                ('name', '=', original_picking_name)
+            ], limit=1)
+
+            print("ORIGINAL PICKING FOUND:", original_picking)
+
+            if original_picking:
+                print("ORIGINAL PICKING SALE ID:", original_picking.sale_id)
+
+                if original_picking.sale_id:
+                    print("FOUND SALE FROM ORIGINAL PICKING:", original_picking.sale_id.name)
+                    return original_picking.sale_id
+
+                original_sale_lines = original_picking.move_ids.mapped('sale_line_id')
+                print("ORIGINAL PICKING SALE LINES:", original_sale_lines)
+
+                if original_sale_lines:
+                    print("FOUND SALE FROM ORIGINAL PICKING MOVES:", original_sale_lines[0].order_id.name)
+                    return original_sale_lines[0].order_id
+
+        return self.env['sale.order']
+
+    def _get_related_invoice(self):
+        self.ensure_one()
+
+        sale_order = self._get_related_sale_order()
+        print("FINAL SALE ORDER:", sale_order)
+
+        if sale_order:
+            invoices = sale_order.sudo().invoice_ids.filtered(
+                lambda m: m.move_type == 'out_invoice' and m.state == 'posted'
+            )
+            print("INVOICES FROM SALE ORDER:", invoices)
+
+            if invoices:
+                return invoices[:1]
+
+        original_picking_name = (self.origin or '').replace('Return of ', '', 1).strip()
+        print("SEARCH INVOICE WITH ORIGINAL PICKING NAME:", original_picking_name)
+
+        if original_picking_name:
+            invoice = self.env['account.move'].sudo().search([
+                ('move_type', '=', 'out_invoice'),
+                ('state', '=', 'posted'),
+                '|',
+                ('invoice_origin', 'ilike', original_picking_name),
+                ('ref', 'ilike', original_picking_name),
+            ], limit=1)
+
+            print("INVOICE FROM PICKING NAME SEARCH:", invoice)
+
+            if invoice:
+                return invoice
+
+        customer = self.partner_id
+        print("RETURN CUSTOMER:", customer)
+
+        if customer:
+            invoice = self.env['account.move'].sudo().search([
+                ('move_type', '=', 'out_invoice'),
+                ('state', '=', 'posted'),
+                ('partner_id', '=', customer.id),
+            ], order='invoice_date desc, id desc', limit=1)
+
+            print("LAST CUSTOMER INVOICE:", invoice)
+
+            if invoice:
+                return invoice
+
+        return self.env['account.move']
+
+    def _get_done_qty_from_move(self, move):
+        return sum(move.move_line_ids.mapped('qty_done')) or move.product_uom_qty or 0.0
+
+    def _prepare_credit_note_lines(self, invoice):
+        self.ensure_one()
+        line_vals_list = []
+
+        invoice_lines = invoice.invoice_line_ids.filtered(lambda l: not l.display_type)
+
+        for move in self.move_ids:
+            qty = self._get_done_qty_from_move(move)
+            if not qty:
+                continue
+
+            matched_invoice_line = invoice_lines.filtered(
+                lambda l: move.sale_line_id and move.sale_line_id in l.sale_line_ids
+            )[:1]
+
+            if not matched_invoice_line:
+                matched_invoice_line = invoice_lines.filtered(
+                    lambda l: l.product_id.id == move.product_id.id
+                )[:1]
+
+            if not matched_invoice_line:
+                raise ValidationError(_(
+                    "No matching invoice line found for product: %s"
+                ) % (move.product_id.display_name or ''))
+
+            line_vals_list.append((0, 0, {
+                'product_id': matched_invoice_line.product_id.id,
+                'name': matched_invoice_line.name or move.product_id.display_name,
+                'quantity': qty,
+                'price_unit': matched_invoice_line.price_unit,
+                'tax_ids': [(6, 0, matched_invoice_line.tax_ids.ids)],
+            }))
+
+        return line_vals_list
+
+    def _create_credit_note_for_return(self):
+        for picking in self:
+            if not picking._is_customer_return():
+                continue
+
+            if picking.credit_note_created or picking.credit_note_id:
+                continue
+
+            invoice = picking._get_related_invoice()
+
+            if invoice:
+                line_vals = picking._prepare_credit_note_lines(invoice)
+                partner_id = invoice.partner_id.id
+                currency_id = invoice.currency_id.id
+                invoice_user_id = invoice.invoice_user_id.id
+                invoice_payment_term_id = invoice.invoice_payment_term_id.id
+            else:
+                line_vals = []
+                for move in picking.move_ids:
+                    qty = picking._get_done_qty_from_move(move)
+                    if not qty or not move.product_id:
+                        continue
+
+                    line_vals.append((0, 0, {
+                        'product_id': move.product_id.id,
+                        'name': move.product_id.display_name,
+                        'quantity': qty,
+                        'price_unit': 0.0,
+                        'tax_ids': [(6, 0, [])],
+                    }))
+
+                partner_id = picking.partner_id.id
+                currency_id = self.env.company.currency_id.id
+                invoice_user_id = False
+                invoice_payment_term_id = False
+
+            if not line_vals:
+                picking.message_post(
+                    body=_(
+                        "No return lines were found, so no credit note was created."
+                    ),
+                    message_type='comment',
+                    subtype_xmlid='mail.mt_comment',
+                )
+                continue
+
+            credit_note = self.env['account.move'].sudo().create({
+                'move_type': 'out_refund',
+                'partner_id': partner_id,
+                'invoice_origin': picking.name,
+                'ref': _('Credit note for return %s') % picking.name,
+                'currency_id': currency_id,
+                'invoice_user_id': invoice_user_id,
+                'invoice_payment_term_id': invoice_payment_term_id,
+                'invoice_line_ids': line_vals,
+            })
+
+            picking.credit_note_id = credit_note.id
+            picking.credit_note_created = True
+
+            if invoice:
+                body = _(
+                    'Draft credit note <b>%s</b> has been created automatically from the related invoice.'
+                ) % (credit_note.name or credit_note.ref)
+            else:
+                body = _(
+                    'Draft credit note <b>%s</b> has been created automatically without a source invoice. '
+                    'Price was set to 0, please review it manually.'
+                ) % (credit_note.name or credit_note.ref)
+
+            picking.message_post(
+                body=body,
+                message_type='comment',
+                subtype_xmlid='mail.mt_comment',
+            )
+
     def button_validate(self):
         for picking in self:
-            print("PICKING:", picking.name)
-            print("STATE BEFORE SUPER:", picking.state)
-            print("SOURCE:", picking.location_id.display_name, picking.location_id.usage)
-            print("DEST:", picking.location_dest_id.display_name, picking.location_dest_id.usage)
             for move in picking.move_ids:
                 if move.product_id and move.product_id.tracking in ('lot', 'serial'):
                     if not move.manual_lot_name:
@@ -183,8 +392,9 @@ class StockPicking(models.Model):
 
         res = super().button_validate()
 
-        done_returns = self.filtered(lambda p: p.state == 'done' and p._is_customer_return())
+        done_returns = self.filtered(lambda p: p._is_customer_return())
         if done_returns:
+            done_returns._create_credit_note_for_return()
             done_returns._notify_specific_accountant_inbox()
             done_returns._create_accountant_activity()
 

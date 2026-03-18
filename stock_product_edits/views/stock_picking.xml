@@ -20,6 +20,12 @@
                     <attribute name="readonly">parent.state == 'done'</attribute>
                 </xpath>
 
+                <!-- NEW START -->
+                <xpath expr="//sheet//group" position="inside">
+                    <field name="credit_note_id" readonly="1" />
+                </xpath>
+                <!-- NEW END -->
+
             </field>
         </record>
 
