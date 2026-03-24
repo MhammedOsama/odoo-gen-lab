@@ -42,37 +42,53 @@
             <group>
               <field name="upload" />
               <field name="upload_date" invisible="upload == False" />
+              <field name="upload_attachment_ids"
+                widget="many2many_binary"
+                invisible="upload == False" />
             </group>
 
-            <group>
+            <group invisible="upload == False">
               <field name="inspection" />
               <field name="inspection_date" invisible="inspection == False" />
+              <field name="inspection_attachment_ids"
+                widget="many2many_binary"
+                invisible="inspection == False" />
             </group>
 
-            <group>
-              <field name="review" />
-              <field name="review_date" invisible="review == False" />
-            </group>
-
-            <group>
+            <group invisible="upload == False or inspection == False">
               <field name="payment_link" />
               <field name="payment_date" invisible="payment_link == False" />
+              <field name="payment_attachment_ids"
+                widget="many2many_binary"
+                invisible="payment_link == False" />
             </group>
 
-            <group>
+            <group invisible="upload == False or inspection == False or payment_link == False">
+              <field name="review" />
+              <field name="review_date" invisible="review == False" />
+              <field name="review_attachment_ids"
+                widget="many2many_binary"
+                invisible="review == False" />
+            </group>
+
+            <group
+              invisible="upload == False or inspection == False or payment_link == False or review == False">
               <field name="cashing" />
               <field name="cashing_date" invisible="cashing == False" />
+              <field name="cashing_attachment_ids"
+                widget="many2many_binary"
+                invisible="cashing == False" />
             </group>
           </group>
 
-          <group string="Approvals">
-            <group>
+          <group string="Approvals" invisible="not sales_approved and not accountant_approved">
+            <group invisible="not sales_approved">
               <field name="approval_state" readonly="1" />
               <field name="sales_approved" readonly="1" />
               <field name="sales_approved_by" readonly="1" />
               <field name="sales_approved_date" readonly="1" />
             </group>
-            <group>
+            <group invisible="not accountant_approved">
               <field name="accountant_approved" readonly="1" />
               <field name="accountant_approved_by" readonly="1" />
               <field name="accountant_approved_date" readonly="1" />

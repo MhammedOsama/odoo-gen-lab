@@ -1,5 +1,5 @@
 from odoo import models, fields, api, _
-from odoo.exceptions import UserError
+from odoo.exceptions import UserError, ValidationError
 
 
 class AccountMove(models.Model):
@@ -7,14 +7,58 @@ class AccountMove(models.Model):
 
     upload = fields.Boolean()
     upload_date = fields.Date()
+    upload_attachment_ids = fields.Many2many(
+        'ir.attachment',
+        'account_move_upload_attachment_rel',
+        'move_id',
+        'attachment_id',
+        string="Upload Attachments",
+        copy=False,
+    )
+
     inspection = fields.Boolean()
     inspection_date = fields.Date()
+    inspection_attachment_ids = fields.Many2many(
+        'ir.attachment',
+        'account_move_inspection_attachment_rel',
+        'move_id',
+        'attachment_id',
+        string="Inspection Attachments",
+        copy=False,
+    )
+
     review = fields.Boolean()
     review_date = fields.Date()
+    review_attachment_ids = fields.Many2many(
+        'ir.attachment',
+        'account_move_review_attachment_rel',
+        'move_id',
+        'attachment_id',
+        string="Review Attachments",
+        copy=False,
+    )
+
     payment_link = fields.Boolean()
     payment_date = fields.Date()
+    payment_attachment_ids = fields.Many2many(
+        'ir.attachment',
+        'account_move_payment_attachment_rel',
+        'move_id',
+        'attachment_id',
+        string="Payment Attachments",
+        copy=False,
+    )
+
     cashing = fields.Boolean()
     cashing_date = fields.Date()
+    cashing_attachment_ids = fields.Many2many(
+        'ir.attachment',
+        'account_move_cashing_attachment_rel',
+        'move_id',
+        'attachment_id',
+        string="Cashing Attachments",
+        copy=False,
+    )
 
     sales_approved = fields.Boolean(string="Sales Approved", copy=False)
     sales_approved_by = fields.Many2one('res.users', string="Sales Approved By", copy=False)
@@ -39,6 +83,106 @@ class AccountMove(models.Model):
                 rec.approval_state = 'sales'
             else:
                 rec.approval_state = 'draft'
+
+    def _is_admin_user(self):
+        return self.env.user.has_group('base.group_system')
+
+    def _tracking_fields_list(self):
+        return [
+            'upload', 'upload_date', 'upload_attachment_ids',
+            'inspection', 'inspection_date', 'inspection_attachment_ids',
+            'payment_link', 'payment_date', 'payment_attachment_ids',
+            'review', 'review_date', 'review_attachment_ids',
+            'cashing', 'cashing_date', 'cashing_attachment_ids',
+        ]
+
+    def _check_tracking_order(self, vals):
+        for rec in self:
+            upload = vals.get('upload', rec.upload)
+            inspection = vals.get('inspection', rec.inspection)
+            payment_link = vals.get('payment_link', rec.payment_link)
+            review = vals.get('review', rec.review)
+            cashing = vals.get('cashing', rec.cashing)
+
+            if inspection and not upload:
+                raise ValidationError(_("Inspection cannot be set before Upload."))
+
+            if payment_link and not inspection:
+                raise ValidationError(_("Payment Link cannot be set before Inspection."))
+
+            if review and not payment_link:
+                raise ValidationError(_("Review cannot be set before Payment Link."))
+
+            if cashing and not review:
+                raise ValidationError(_("Cashing cannot be set before Review."))
+
+    def _cleanup_tracking_sequence(self, vals):
+        if 'upload' in vals and not vals.get('upload'):
+            vals.update({
+                'inspection': False,
+                'inspection_date': False,
+                'inspection_attachment_ids': [(5, 0, 0)],
+                'payment_link': False,
+                'payment_date': False,
+                'payment_attachment_ids': [(5, 0, 0)],
+                'review': False,
+                'review_date': False,
+                'review_attachment_ids': [(5, 0, 0)],
+                'cashing': False,
+                'cashing_date': False,
+                'cashing_attachment_ids': [(5, 0, 0)],
+            })
+
+        elif 'inspection' in vals and not vals.get('inspection'):
+            vals.update({
+                'payment_link': False,
+                'payment_date': False,
+                'payment_attachment_ids': [(5, 0, 0)],
+                'review': False,
+                'review_date': False,
+                'review_attachment_ids': [(5, 0, 0)],
+                'cashing': False,
+                'cashing_date': False,
+                'cashing_attachment_ids': [(5, 0, 0)],
+            })
+
+        elif 'payment_link' in vals and not vals.get('payment_link'):
+            vals.update({
+                'review': False,
+                'review_date': False,
+                'review_attachment_ids': [(5, 0, 0)],
+                'cashing': False,
+                'cashing_date': False,
+                'cashing_attachment_ids': [(5, 0, 0)],
+            })
+
+        elif 'review' in vals and not vals.get('review'):
+            vals.update({
+                'cashing': False,
+                'cashing_date': False,
+                'cashing_attachment_ids': [(5, 0, 0)],
+            })
+
+        return vals
+
+    def _check_tracking_edit_permissions(self, vals):
+        tracking_fields = self._tracking_fields_list()
+        if not any(field in vals for field in tracking_fields):
+            return
+
+        if self._is_admin_user():
+            return
+
+        for rec in self:
+            has_saved_tracking_data = any([
+                rec.upload, rec.upload_date, rec.upload_attachment_ids,
+                rec.inspection, rec.inspection_date, rec.inspection_attachment_ids,
+                rec.payment_link, rec.payment_date, rec.payment_attachment_ids,
+                rec.review, rec.review_date, rec.review_attachment_ids,
+                rec.cashing, rec.cashing_date, rec.cashing_attachment_ids,
+            ])
+            if has_saved_tracking_data:
+                raise UserError(_("Only Administrator can edit tracking data after saving."))
 
     def action_sales_approve(self):
         for rec in self:
@@ -75,6 +219,13 @@ class AccountMove(models.Model):
                 'accountant_approved_by': False,
                 'accountant_approved_date': False,
             })
+
+    def write(self, vals):
+        vals = dict(vals)
+        self._check_tracking_edit_permissions(vals)
+        vals = self._cleanup_tracking_sequence(vals)
+        self._check_tracking_order(vals)
+        return super().write(vals)
 
     def action_post(self):
         for rec in self:
