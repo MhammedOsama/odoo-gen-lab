@@ -35,11 +35,32 @@
         <field name="expiration_dates" optional="show" />
       </xpath>
 
-      <!-- Tracking Tab -->
       <xpath expr="//notebook" position="inside">
         <page string="Tracking">
-          <group>
+
+          <!-- Header Data -->
+          <group string="بيانات أساسية قبل التتبع" col="2">
             <group>
+              <field name="entity_name" />
+              <field name="entity_code" />
+              <field name="invoice_number_ref" />
+              <field name="fund_name" />
+              <field name="mini_permission_number" />
+            </group>
+            <group>
+              <field name="supply_order_number" />
+              <field name="supply_duration" />
+              <field name="receipt_date" />
+              <field name="supply_order_date" />
+            </group>
+          </group>
+
+          <separator string="مراحل التتبع" colspan="2" />
+
+          <!-- Tracking Steps -->
+          <group col="2">
+
+            <group string="Step 1: Upload">
               <field name="upload" />
               <field name="upload_date" invisible="upload == False" />
               <field name="upload_attachment_ids"
@@ -47,7 +68,8 @@
                 invisible="upload == False" />
             </group>
 
-            <group invisible="upload == False">
+            <group string="Step 2: Inspection"
+              invisible="upload == False">
               <field name="inspection" />
               <field name="inspection_date" invisible="inspection == False" />
               <field name="inspection_attachment_ids"
@@ -55,7 +77,8 @@
                 invisible="inspection == False" />
             </group>
 
-            <group invisible="upload == False or inspection == False">
+            <group string="Step 3: Payment Link"
+              invisible="upload == False or inspection == False">
               <field name="payment_link" />
               <field name="payment_date" invisible="payment_link == False" />
               <field name="payment_attachment_ids"
@@ -63,7 +86,8 @@
                 invisible="payment_link == False" />
             </group>
 
-            <group invisible="upload == False or inspection == False or payment_link == False">
+            <group string="Step 4: Review"
+              invisible="upload == False or inspection == False or payment_link == False">
               <field name="review" />
               <field name="review_date" invisible="review == False" />
               <field name="review_attachment_ids"
@@ -71,7 +95,7 @@
                 invisible="review == False" />
             </group>
 
-            <group
+            <group string="Step 5: Cashing"
               invisible="upload == False or inspection == False or payment_link == False or review == False">
               <field name="cashing" />
               <field name="cashing_date" invisible="cashing == False" />
@@ -79,21 +103,27 @@
                 widget="many2many_binary"
                 invisible="cashing == False" />
             </group>
+
           </group>
 
-          <group string="Approvals" invisible="not sales_approved and not accountant_approved">
-            <group invisible="not sales_approved">
+          <separator string="Approvals" colspan="2"
+            invisible="not sales_approved and not accountant_approved" />
+
+          <group invisible="not sales_approved and not accountant_approved" col="2">
+            <group invisible="not sales_approved" string="Sales Approval">
               <field name="approval_state" readonly="1" />
               <field name="sales_approved" readonly="1" />
               <field name="sales_approved_by" readonly="1" />
               <field name="sales_approved_date" readonly="1" />
             </group>
-            <group invisible="not accountant_approved">
+
+            <group invisible="not accountant_approved" string="Accountant Approval">
               <field name="accountant_approved" readonly="1" />
               <field name="accountant_approved_by" readonly="1" />
               <field name="accountant_approved_date" readonly="1" />
             </group>
           </group>
+
         </page>
       </xpath>
 

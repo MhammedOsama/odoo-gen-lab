@@ -60,6 +60,17 @@ class AccountMove(models.Model):
         copy=False,
     )
 
+    # NEW FIELDS ABOVE TRACKING
+    entity_name = fields.Char(string="اسم الجهة")
+    entity_code = fields.Char(string="كود الجهة")
+    invoice_number_ref = fields.Char(string="رقم الفاتورة")
+    fund_name = fields.Char(string="الصندوق")
+    mini_permission_number = fields.Char(string="رقم الإذن المصغر")
+    supply_order_number = fields.Char(string="رقم أمر التوريد")
+    supply_duration = fields.Char(string="مدة التوريد")
+    receipt_date = fields.Date(string="تاريخ الاستلام")
+    supply_order_date = fields.Date(string="تاريخ أمر التوريد")
+
     sales_approved = fields.Boolean(string="Sales Approved", copy=False)
     sales_approved_by = fields.Many2one('res.users', string="Sales Approved By", copy=False)
     sales_approved_date = fields.Datetime(string="Sales Approved Date", copy=False)
@@ -95,6 +106,41 @@ class AccountMove(models.Model):
             'review', 'review_date', 'review_attachment_ids',
             'cashing', 'cashing_date', 'cashing_attachment_ids',
         ]
+
+    def _required_tracking_header_fields(self):
+        return {
+            'entity_name': _("اسم الجهة"),
+            'entity_code': _("كود الجهة"),
+            'invoice_number_ref': _("رقم الفاتورة"),
+            'fund_name': _("الصندوق"),
+            'mini_permission_number': _("رقم الإذن المصغر"),
+            'supply_order_number': _("رقم أمر التوريد"),
+            'supply_duration': _("مدة التوريد"),
+            'receipt_date': _("تاريخ الاستلام"),
+            'supply_order_date': _("تاريخ أمر التوريد"),
+        }
+
+    def _check_required_header_before_tracking(self, vals):
+        tracking_keys = ['upload', 'inspection', 'payment_link', 'review', 'cashing']
+
+        for rec in self:
+            wants_tracking = any(vals.get(key) for key in tracking_keys)
+
+            if not wants_tracking:
+                continue
+
+            missing_fields = []
+            required_fields = self._required_tracking_header_fields()
+
+            for field_name, field_label in required_fields.items():
+                value = vals.get(field_name, rec[field_name])
+                if not value:
+                    missing_fields.append(field_label)
+
+            if missing_fields:
+                raise ValidationError(_(
+                    "You must fill all required fields before starting tracking steps.\nMissing fields:\n- %s"
+                ) % "\n- ".join(missing_fields))
 
     def _check_tracking_order(self, vals):
         for rec in self:
@@ -223,6 +269,7 @@ class AccountMove(models.Model):
     def write(self, vals):
         vals = dict(vals)
         self._check_tracking_edit_permissions(vals)
+        self._check_required_header_before_tracking(vals)
         vals = self._cleanup_tracking_sequence(vals)
         self._check_tracking_order(vals)
         return super().write(vals)
@@ -232,8 +279,8 @@ class AccountMove(models.Model):
             if not rec.accountant_approved:
                 raise UserError(_("Accountant approval is required before confirming/posting the invoice."))
         return super().action_post()
-
-
+    
+    
 class AccountMoveLine(models.Model):
     _inherit = "account.move.line"
 
