@@ -9,10 +9,12 @@
         'base',
         "account",
         "accountant",
+        "hr",
     ],
     'data': [
         "security/ir.model.access.csv",
         "views/account_move_views.xml",
+        'views/account_payment_register_views.xml',
     ],
     'installable': True,
     'application': True,

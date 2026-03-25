@@ -2,6 +2,8 @@ from odoo import models, fields, api, _
 from odoo.exceptions import ValidationError
 
 
+
+
 class SaleOrder(models.Model):
     _inherit = "sale.order"
 
@@ -20,18 +22,15 @@ class SaleOrder(models.Model):
 
     def _inverse_branch_ref(self):
         pass
-    
+
     @api.depends("hospital_id")
     def _compute_branch_ref(self):
         for rec in self:
             if rec.hospital_id:
-                rec.branch_ref = (
-                    rec.hospital_id.ref
-                    or ""
-                )
-            elif not rec.hospital_id:
+                rec.branch_ref = rec.hospital_id.ref or ""
+            else:
                 rec.branch_ref = False
-        
+
     @api.depends('contract_id')
     def _compute_available_product_ids(self):
         for rec in self:
@@ -56,8 +55,51 @@ class SaleOrder(models.Model):
         else:
             self.logistics_line_ids = [(5, 0, 0)]
 
+    def _create_immediate_payment_activity(self):
+        activity_type = self.env.ref('mail.mail_activity_data_todo', raise_if_not_found=False)
+        immediate_term = self.env['account.payment.term'].search([
+            ('name', '=', 'Immediate Payment')
+        ], limit=1)
+        notify_user = self.env['res.users'].search([
+            ('login', '=', 'test.accountant')
+        ], limit=1)
+
+        if not activity_type or not immediate_term or not notify_user:
+            return
+
+        sale_order_model_id = self.env['ir.model']._get_id('sale.order')
+
+        for order in self:
+            if not order.payment_term_id or order.payment_term_id.id != immediate_term.id:
+                continue
+
+            existing_activity = self.env['mail.activity'].search([
+                ('res_model_id', '=', sale_order_model_id),
+                ('res_id', '=', order.id),
+                ('user_id', '=', notify_user.id),
+                ('summary', '=', 'Immediate Payment Order'),
+            ], limit=1)
+
+            if existing_activity:
+                continue
+
+            self.env['mail.activity'].create({
+                'activity_type_id': activity_type.id,
+                'res_model_id': sale_order_model_id,
+                'res_id': order.id,
+                'user_id': notify_user.id,
+                'summary': 'Immediate Payment Order',
+                'note': _(
+                    'Sales Order %s was confirmed with Immediate Payment. Please review it.'
+                ) % order.name,
+                'date_deadline': fields.Date.today(),
+            })
+
     def action_confirm(self):
         for order in self:
+            if not order.payment_term_id:
+                raise ValidationError(_("Please set Payment Terms before confirming the sales order."))
+
             if not order.contract_id:
                 contract = self.env['contract.management'].search([
                     ('contract_type', '=', 'customer'),
@@ -68,18 +110,18 @@ class SaleOrder(models.Model):
                     order.contract_id = contract
 
             if order.contract_id and order.contract_id.expiry_state == 'expired':
-                raise ValidationError("Contract is expired.")
+                raise ValidationError(_("Contract is expired."))
 
             if order.contract_id:
                 for line in order.order_line:
                     line._check_contract_quantity()
 
-            # لما الحالة تروح sale هحفظ التاريخ والوقت بتاعها في الفيلد ده علشان هعمل بيه سيرش تحت
             order.order_line.write({
                 'posted_on': fields.Datetime.now()
             })
 
         res = super().action_confirm()
+
         self.picking_ids.write({
             'state': 'draft'
         })
@@ -88,11 +130,16 @@ class SaleOrder(models.Model):
             if order.contract_id:
                 order.contract_id.line_ids._compute_consumed_quantity()
 
+        self._create_immediate_payment_activity()
+
         return res
 
 
 class SaleOrderLine(models.Model):
     _inherit = "sale.order.line"
+
+    product_image = fields.Binary(string="Product Image", attachment=True)
+    product_image_filename = fields.Char(string="Image Filename")
 
     contract_remaining_qty = fields.Float(
         string="Remaining Qty",
@@ -116,10 +163,7 @@ class SaleOrderLine(models.Model):
     @api.depends('product_id')
     def _compute_cost_price(self):
         for line in self:
-            if line.product_id:
-                line.cost_price = line.product_id.standard_price
-            else:
-                line.cost_price = 0
+            line.cost_price = line.product_id.standard_price if line.product_id else 0
 
     @api.depends('product_uom_qty', 'bonus_qty')
     def _compute_total_qty(self):
@@ -129,12 +173,11 @@ class SaleOrderLine(models.Model):
     @api.constrains('cost_price', 'price_unit')
     def _check_prices(self):
         for rec in self:
-            if not rec.has_skip_prices_validation:
-                if rec.cost_price > rec.price_unit:
-                    raise ValidationError(_(
-                        "You cannot save this order because the Unit Price is lower than the Cost Price. "
-                        "Please contact your manager to request approval."
-                    ))
+            if not rec.has_skip_prices_validation and rec.cost_price > rec.price_unit:
+                raise ValidationError(_(
+                    "You cannot save this order because the Unit Price is lower than the Cost Price. "
+                    "Please contact your manager to request approval."
+                ))
 
     @api.depends('product_id')
     def _compute_last_sale_price(self):
@@ -168,12 +211,11 @@ class SaleOrderLine(models.Model):
                     % line.product_id.name
                 )
 
-            if line.total_qty > contract_line.remaining_quantity:
-                if contract_line.quantity: # لو مدخلتش كمية يبقى كأنها مالانهاية
-                    raise ValidationError(
-                        _("You exceeded the contract quantity for product '%s'. Remaining: %s")
-                        % (line.product_id.name, contract_line.remaining_quantity)
-                    )
+            if line.total_qty > contract_line.remaining_quantity and contract_line.quantity:
+                raise ValidationError(
+                    _("You exceeded the contract quantity for product '%s'. Remaining: %s")
+                    % (line.product_id.name, contract_line.remaining_quantity)
+                )
 
     def _compute_contract_remaining_qty(self):
         for line in self:
@@ -189,13 +231,20 @@ class SaleOrderLine(models.Model):
 
             line.contract_remaining_qty = contract_line.remaining_quantity if contract_line else 0.0
 
-    @api.model_create_multi
-    def create(self, vals_list):
-        records = super().create(vals_list)
-        return records
+    def _prepare_invoice_line(self, **optional_values):
+        vals = super()._prepare_invoice_line(**optional_values)
+        vals.update({
+            'product_image': self.product_image,
+            'product_image_filename': self.product_image_filename,
+        })
+        return vals
 
-    def write(self, vals):
-        return super().write(vals)
+
+class AccountMoveLine(models.Model):
+    _inherit = "account.move.line"
+
+    product_image = fields.Binary(string="Product Image", attachment=True)
+    product_image_filename = fields.Char(string="Image Filename")
 
 
 class SaleLogisticsLine(models.Model):

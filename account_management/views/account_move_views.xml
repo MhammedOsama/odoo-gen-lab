@@ -28,7 +28,12 @@
           groups="account.group_account_invoice"
           invisible="state != 'draft' or (not sales_approved and not accountant_approved)" />
       </xpath>
-
+      <xpath expr="//field[@name='invoice_line_ids']/list/field[@name='product_id']"
+        position="after">
+        <field name="product_image" widget="image" class="oe_avatar"
+          options="{'size': [50, 50], 'preview_image': 'product_image'}"
+          filename="product_image_filename" />
+      </xpath>
       <!-- Lot and Expiration on Invoice Lines -->
       <xpath expr="//field[@name='invoice_line_ids']//field[@name='price_unit']" position="after">
         <field name="lot_ids" widget="many2many_tags" optional="show" />
