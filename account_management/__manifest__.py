@@ -17,6 +17,7 @@
         "views/account_move_views.xml",
         'views/account_payment_register_views.xml',
         'views/review_pitch_views.xml',
+        'views/account_journal_view.xml',
     ],
     'installable': True,
     'application': True,
