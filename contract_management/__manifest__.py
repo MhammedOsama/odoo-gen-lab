@@ -25,6 +25,7 @@
         'views/res_partner_category.xml',
         'views/res_partner.xml',
         'views/stock_picking.xml',
+        'views/product_replacement_view.xml',
         'data/sequence.xml',
         'data/cron.xml',
     ],

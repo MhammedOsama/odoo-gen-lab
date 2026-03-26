@@ -3,3 +3,5 @@ access_contract_management_user,access.contract.management.user,model_contract_m
 access_contract_management_line_user,access.contract.management.line.user,model_contract_management_line,base.group_user,1,1,1,1
 access_purchase_logistics_line,purchase.logistics.line,model_purchase_logistics_line,base.group_user,1,1,1,1
 access_sale_logistics_line,sale.logistics.line,model_sale_logistics_line,base.group_user,1,1,1,1
+access_product_replacement,product.replacement,model_product_replacement,base.group_user,1,1,1,1
+access_product_replacement_line,product.replacement.line,model_product_replacement_line,base.group_user,1,1,1,1

@@ -2,8 +2,6 @@ from odoo import models, fields, api, _
 from odoo.exceptions import ValidationError
 
 
-
-
 class SaleOrder(models.Model):
     _inherit = "sale.order"
 
@@ -14,6 +12,12 @@ class SaleOrder(models.Model):
     branch_id = fields.Many2one('res.partner', domain="[('parent_id','=', partner_id), ('is_company','=', False)]")
     hospital_id = fields.Many2one('res.partner')
     branch_ref = fields.Char(compute="_compute_branch_ref", inverse="_inverse_branch_ref", store=True)
+    replacement_ids = fields.One2many('product.replacement', 'sale_order_id')
+    replacement_count = fields.Integer(compute='_compute_replacement_count')
+
+    def _compute_replacement_count(self):
+        for rec in self:
+            rec.replacement_count = len(rec.replacement_ids)
 
     @api.onchange('partner_id')
     def _onchange_partner_id_clear_branch(self):
@@ -133,6 +137,33 @@ class SaleOrder(models.Model):
         self._create_immediate_payment_activity()
 
         return res
+
+    def action_create_replacement(self):
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': 'New Replacement',
+            'res_model': 'product.replacement',
+            'view_mode': 'form',
+            'target': 'current',
+            'context': {
+                'default_sale_order_id': self.id,
+            }
+        }
+
+    def action_open_replacements(self):
+        self.ensure_one()
+
+        return {
+            'type': 'ir.actions.act_window',
+            'name': 'Replacements',
+            'res_model': 'product.replacement',
+            'view_mode': 'list,form',
+            'domain': [('sale_order_id', '=', self.id)],
+            'context': {
+                'default_sale_order_id': self.id,
+            }
+        }
 
 
 class SaleOrderLine(models.Model):
