@@ -289,7 +289,7 @@ class AccountMoveLine(models.Model):
         compute="_compute_lot_data",
         string="Lots"
     )
-
+    product_image = fields.Binary(string="Product Image")
     expiration_dates = fields.Char(
         compute="_compute_lot_data",
         string="Expiration Dates"

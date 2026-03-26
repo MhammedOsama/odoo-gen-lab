@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <record id="seq_review_pitch" model="ir.sequence">
+    <field name="name">Review Pitch</field>
+    <field name="code">review.pitch</field>
+    <field name="prefix">PITCH/</field>
+    <field name="padding">4</field>
+  </record>
+</odoo>

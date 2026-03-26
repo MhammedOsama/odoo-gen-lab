@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+  <record id="view_review_pitch_tree" model="ir.ui.view">
+    <field name="name">review.pitch.tree</field>
+    <field name="model">review.pitch</field>
+    <field name="arch" type="xml">
+      <list>
+        <field name="name" />
+        <field name="form_date" />
+        <field name="invoice_id" />
+        <field name="payment_number" />
+        <field name="state" />
+      </list>
+    </field>
+  </record>
+
+  <record id="view_review_pitch_form" model="ir.ui.view">
+    <field name="name">review.pitch.form</field>
+    <field name="model">review.pitch</field>
+    <field name="arch" type="xml">
+      <form string="Pitch">
+        <header>
+          <button name="action_open" type="object" string="Open"
+            class="btn-primary"
+            invisible="state != 'draft'" />
+
+          <button name="action_close" type="object" string="Close"
+            invisible="state != 'open'" />
+
+          <button name="action_confirm" type="object" string="Confirm"
+            class="btn-success"
+            invisible="state != 'closed'" />
+
+          <button name="action_reset_to_draft" type="object" string="Reset"
+            invisible="state == 'draft'" />
+
+          <field name="state" widget="statusbar"
+            statusbar_visible="draft,open,closed,confirmed" />
+        </header>
+
+        <sheet>
+          <group>
+            <group>
+              <field name="name" readonly="1" />
+              <field name="form_date" />
+              <field name="open_date" readonly="1" />
+              <field name="close_date" readonly="1" />
+            </group>
+
+            <group>
+              <field name="invoice_id" />
+              <field name="payment_number" />
+              <field name="cvv_number" password="True" />
+            </group>
+          </group>
+
+          <group string="الصور">
+            <field name="image_ids" widget="many2many_binary" />
+          </group>
+        </sheet>
+      </form>
+    </field>
+  </record>
+
+  <record id="action_review_pitch" model="ir.actions.act_window">
+    <field name="name">Pitch</field>
+    <field name="res_model">review.pitch</field>
+    <field name="view_mode">list,form</field>
+  </record>
+
+  <menuitem id="menu_review_pitch_section"
+    name="Pitch"
+    parent="account.account_audit_menu"
+    sequence="65"
+    groups="account.group_account_readonly,account.group_account_user,account.group_account_manager" />
+
+  <menuitem id="menu_review_pitch"
+    name="Review Pitch"
+    parent="menu_review_pitch_section"
+    action="action_review_pitch"
+    sequence="10"
+    groups="account.group_account_readonly,account.group_account_user,account.group_account_manager" />
+
+</odoo>
