@@ -5,6 +5,7 @@
     'version': '19.1',
     'license': 'AGPL-3',
     'sequence': 1,
+    'category': "Accounting",
     'depends': [
         'base',
         "account",

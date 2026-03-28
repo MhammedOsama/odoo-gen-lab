@@ -16,13 +16,19 @@
                                 string="الرد (عكس القيود)"
                                 class="btn-danger"
                                 invisible="state != 'confirmed'"/>
-                        <button name="action_view_moves"
-                                type="object"
-                                string="القيود المحاسبية"
-                                invisible="move_count == 0"/>
                         <field name="state" widget="statusbar"/>
                     </header>
                     <sheet>
+                        <div class="oe_button_box" name="button_box">
+                            <button name="action_view_moves"
+                                    type="object"
+                                    class="oe_stat_button"
+                                    icon="fa-book"
+                                    invisible="move_count == 0">
+                                <field name="move_count" widget="statinfo" string="قيود"/>
+                            </button>
+                        </div>
+
                         <div class="oe_title">
                             <h1>خطاب الضمان</h1>
                         </div>
@@ -101,7 +107,6 @@
             <field name="res_model">bank.guarantee</field>
             <field name="view_mode">list,form</field>
         </record>
-<!--                <menuitem id="menu_action_incoterm_open" action="action_incoterms_tree" groups="base.group_no_one" sequence="20"/>-->
 
         <menuitem id="menu_bank_guarantee"
                   name="خطابات الضمان"

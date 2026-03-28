@@ -276,8 +276,9 @@ class AccountMove(models.Model):
 
     def action_post(self):
         for rec in self:
-            if not rec.accountant_approved:
-                raise UserError(_("Accountant approval is required before confirming/posting the invoice."))
+            if rec.move_type != 'entry':
+                if not rec.accountant_approved:
+                    raise UserError(_("Accountant approval is required before confirming/posting the invoice."))
         return super().action_post()
     
     
