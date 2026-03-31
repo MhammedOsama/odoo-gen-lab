@@ -16,7 +16,7 @@ class BankGuarantee(models.Model):
     contract_id = fields.Many2one('sale.order', string="رقم العقد")
     partner_id = fields.Many2one('res.partner', string="اسم العميل")
 
-    amount = fields.Monetary(string="ميلخ خطاب الضمان", currency_field='currency_id')
+    amount = fields.Monetary(string="مبلغ خطاب الضمان", currency_field='currency_id')
     coverage_amount = fields.Monetary(string="التغطية بخطاب الضمان", currency_field='currency_id')
     coverage_in_words = fields.Char(string="كتابة")
     bank_account_code = fields.Char(string="حساب البنك الخاص بالكود")
@@ -115,10 +115,10 @@ class BankGuarantee(models.Model):
     def action_reversal(self):
         for rec in self:
             if rec.state != 'confirmed':
-                raise ValidationError(_("لازم يكون مؤكد الأول."))
+                raise ValidationError(_("لابد أن يكون القيد مؤكد أولاً."))
 
             if not rec.move_ids:
-                raise ValidationError(_("مفيش قيود لعكسها."))
+                raise ValidationError(_("لا يوجد قيود لعكسها."))
 
             for move in rec.move_ids.filtered(lambda m: m.state == 'posted'):
                 reversal = self.env['account.move.reversal'].create({
