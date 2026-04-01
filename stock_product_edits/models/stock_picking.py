@@ -30,16 +30,17 @@ class StockPicking(models.Model):
         lot = StockLot.search([
             ('name', '=', lot_name),
             ('product_id', '=', move.product_id.id),
-            ('company_id', '=', self.company_id.id),
+            ('company_id', 'in', [False, self.company_id.id]),
         ], limit=1)
 
+        # ❌ ممنوع create
         if not lot:
-            lot = StockLot.create({
-                'name': lot_name,
-                'product_id': move.product_id.id,
-                'company_id': self.company_id.id,
-            })
+            raise ValidationError(_(
+                "Lot '%s' already exists or must be created manually.\n"
+                "Please select an existing lot."
+            ) % lot_name)
 
+        # update expiry لو محتاج
         if move.manual_expiry_date:
             lot.expiration_date = move.manual_expiry_date
 
@@ -58,16 +59,21 @@ class StockPicking(models.Model):
                 if not lot:
                     continue
 
-                target_mls = move.move_line_ids.filtered(
-                    lambda ml: not ml.lot_id and not ml.lot_name
-                )
-
+                target_mls =  move.move_line_ids
                 qty_to_set = move.product_uom_qty or 0.0
 
                 if target_mls:
-                    ml = target_mls[0]
-                    ml.lot_id = lot.id
-                    ml.qty_done = qty_to_set
+                    for ml in target_mls:
+                        ml.write({
+                            'lot_id': lot.id,
+                            'lot_name': False,
+                            'qty_done': qty_to_set,
+                        })
+                    ml.write({
+                            'lot_id': lot.id,
+                            'lot_name': False, 
+                            'qty_done': qty_to_set,
+                        })
                 else:
                     self.env['stock.move.line'].create({
                         'picking_id': picking.id,

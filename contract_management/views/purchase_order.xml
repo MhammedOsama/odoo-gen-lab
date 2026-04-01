@@ -9,88 +9,66 @@
 
                 <xpath expr="//field[@name='order_line']//field[@name='product_id']"
                     position="attributes">
-                    <attribute name="domain">
-                        [('id','in',parent.available_product_ids)]
-                    </attribute>
+                    <attribute name="domain">[('id','in',parent.available_product_ids)]</attribute>
                 </xpath>
 
-                <!-- فيلد العقد تحت العملة -->
                 <xpath expr="//field[@name='currency_id']" position="after">
                     <field name="contract_ids"
-                        domain="[('contract_type','=','vendor'),('expiry_state','!=','expired')]" widget="many2many_tags"/>
+                        domain="[('contract_type','=','vendor'),('expiry_state','!=','expired')]"
+                        widget="many2many_tags" />
                     <field name="contract_no" readonly="1" />
                     <field name="available_product_ids" invisible="1" />
                 </xpath>
 
-                <!-- page logistics -->
                 <xpath expr="//notebook" position="inside">
                     <page string="Logistics">
                         <field name="logistics_line_ids">
-                            <list editable="bottom" create="0" delete="0">
-                                 <!-- بيانات المنتج -->
-                                <field name="product_id" readonly="1" force_save="1" />
-                                <field name="carton_qty"/>
-                                <field name="carton_weight"/>
-
-                                <!-- أبعاد الكرتونة -->
-                                <field name="length"/>
-                                <field name="width"/>
-                                <field name="height"/>
-
-                                <!-- الحجم -->
-                                <field name="carton_volume" readonly="1" optional="show"/>
-                                <field name="total_volume" readonly="1" optional="show"/>
-
-                                <!-- الوزن -->
-                                <field name="total_weight" readonly="1" optional="show"/>
-
-                                <!-- الحاوية -->
-                                <field name="container_type" readonly="1" optional="show"/>
-                                <field name="containers_needed" readonly="1" optional="show"/>
-                                <field name="max_weight" readonly="1" optional="show"/>
-
-                                <!-- الفراغ -->
-                                <field name="vacancy_ratio" readonly="1" widget="percentage" optional="show"/>
-                                <field name="empty_volume" readonly="1" optional="show"/>
-                                <field name="empty_weight" readonly="1" optional="show"/>
-
-                                <!-- الكراتين -->
-                                <field name="remaining_cartons" readonly="1" optional="show"/>
-                                <field name="complement_cartons" readonly="1" optional="show"/>
-
-                                <!-- التقييم -->
-                                <field name="complement_suitable" readonly="1" optional="show"/>
-                                <field name="utilization_ratio" readonly="1" optional="show"/>
-
-                                <!-- فيلدات إضافية -->
-                                <field name="info" optional="show"/>
-                                <field name="target_vacancy" optional="hide"/>
-                                <field name="remaining_qty" optional="hide"/>
-                                <field name="contract_line_id" optional="hide"/>
-                                <field name="order_id" optional="hide"/>
-
+                            <list editable="bottom">
+                                <field name="product_id" />
+                                <field name="carton_qty" />
+                                <field name="carton_weight" />
+                                <field name="length" />
+                                <field name="width" />
+                                <field name="height" />
+                                <field name="carton_volume" readonly="1" optional="show" />
+                                <field name="total_volume" readonly="1" optional="show" />
+                                <field name="total_weight" readonly="1" optional="show" />
+                                <field name="container_type" readonly="1" optional="show" />
+                                <field name="containers_needed" readonly="1" optional="show" />
+                                <field name="max_weight" readonly="1" optional="show" />
+                                <field name="vacancy_ratio" readonly="1" widget="percentage"
+                                    optional="show" />
+                                <field name="empty_volume" readonly="1" optional="show" />
+                                <field name="empty_weight" readonly="1" optional="show" />
+                                <field name="remaining_cartons" readonly="1" optional="show" />
+                                <field name="complement_cartons" readonly="1" optional="show" />
+                                <field name="complement_suitable" readonly="1" optional="show" />
+                                <field name="utilization_ratio" readonly="1" optional="show" />
+                                <field name="info" optional="show" />
+                                <field name="target_vacancy" optional="hide" />
+                                <field name="remaining_qty" optional="hide" />
+                                <field name="contract_line_id" optional="hide" />
+                                <field name="order_id" optional="hide" />
                             </list>
                         </field>
                     </page>
 
-                    <!-- page بيانات الشحنة -->
                     <page string="بيانات الشحنة">
                         <group>
                             <group string="بيانات الفاتورة والشحن">
-                                <field name="approval_invoice_no"/>
-                                <field name="bill_of_lading_no"/>
-                                <field name="shipping_company"/>
-                                <field name="customs_broker"/>
+                                <field name="approval_invoice_no" />
+                                <field name="bill_of_lading_no" />
+                                <field name="shipping_company" />
+                                <field name="customs_broker" />
                             </group>
                             <group string="بيانات الاستيراد">
-                                <field name="due_date"/>
-                                <field name="contract_type"/>
-                                <field name="import_approval_no"/>
-                                <field name="nafeza_no"/>
+                                <field name="due_date" />
+                                <field name="contract_type" />
+                                <field name="import_approval_no" />
+                                <field name="nafeza_no" />
                             </group>
                         </group>
                     </page>
-
                 </xpath>
 
             </field>
@@ -100,17 +78,17 @@
         <record id="view_purchase_order_list_inherit_shipment" model="ir.ui.view">
             <field name="name">purchase.order.list.inherit.shipment</field>
             <field name="model">purchase.order</field>
-            <field name="inherit_id" ref="purchase.purchase_order_kpis_tree"/>
+            <field name="inherit_id" ref="purchase.purchase_order_kpis_tree" />
             <field name="arch" type="xml">
                 <xpath expr="//list" position="inside">
-                    <field name="approval_invoice_no" optional="hide"/>
-                    <field name="bill_of_lading_no" optional="hide"/>
-                    <field name="shipping_company" optional="hide"/>
-                    <field name="customs_broker" optional="hide"/>
-                    <field name="due_date" optional="hide"/>
-                    <field name="contract_type" optional="hide"/>
-                    <field name="import_approval_no" optional="hide"/>
-                    <field name="nafeza_no" optional="hide"/>
+                    <field name="approval_invoice_no" optional="hide" />
+                    <field name="bill_of_lading_no" optional="hide" />
+                    <field name="shipping_company" optional="hide" />
+                    <field name="customs_broker" optional="hide" />
+                    <field name="due_date" optional="hide" />
+                    <field name="contract_type" optional="hide" />
+                    <field name="import_approval_no" optional="hide" />
+                    <field name="nafeza_no" optional="hide" />
                 </xpath>
             </field>
         </record>
