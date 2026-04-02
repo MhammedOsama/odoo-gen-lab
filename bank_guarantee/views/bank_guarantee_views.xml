@@ -11,11 +11,12 @@
                                 string="تأكيد"
                                 class="btn-primary"
                                 invisible="state != 'draft'"/>
-                        <button name="action_reversal"
+
+                        <button name="action_extend"
                                 type="object"
-                                string="الرد (عكس القيود)"
-                                class="btn-danger"
-                                invisible="state != 'confirmed'"/>
+                                string="استكمال"
+                                class="btn-secondary"
+                                invisible="state == 'draft'"/>
                         <field name="state" widget="statusbar"/>
                     </header>
                     <sheet>
@@ -27,6 +28,21 @@
                                     invisible="move_count == 0">
                                 <field name="move_count" widget="statinfo" string="قيود"/>
                             </button>
+                            <button name="action_view_children"
+                                        type="object"
+                                        class="oe_stat_button"
+                                        icon="fa-level-down">
+                                    <field name="child_count" widget="statinfo" string="الاستكمالات"/>
+                                </button>
+                                <button name="action_view_parent"
+                                        type="object"
+                                        class="oe_stat_button"
+                                        icon="fa-level-up"
+                                        invisible="not parent_id">
+                                    <div class="o_stat_info">
+                                        <span class="o_stat_text">الأصل</span>
+                                    </div>
+                                </button>
                         </div>
 
                         <div class="oe_title">
@@ -34,6 +50,10 @@
                         </div>
                         <group>
                             <group>
+                                <field name="ref" string="الكود" readonly="1"/>
+                                <field name="parent_id" string="الخطاب الأصل" invisible="1"/>
+                                <field name="is_extension" string="امتداد من الاصل" readonly="1"
+                                       widget="boolean_toggle"/>
                                 <field name="name" string="رقم خطاب الضمان"/>
                                 <field name="certificate_no" string="رقم الشهادة"/>
                                 <field name="journal_id"/>
@@ -48,7 +68,7 @@
                         <separator string="بيانات العقد"/>
                         <group>
                             <group>
-                                <field name="contract_id" string="رقم العقد"/>
+                                <field name="contract_management_id" string="رقم العقد"/>
                                 <field name="partner_id" string="اسم العميل"/>
                             </group>
                         </group>
@@ -62,8 +82,8 @@
                             </group>
                             <group>
                                 <field name="expiry_date" string="تاريخ إنتهاء خطاب الضمان"/>
-                                <field name="is_reversal" string="الرد"/>
-                                <field name="is_full_coverage" string="التغطية بالكامل"/>
+                                <field name="is_reversal" string="الرد" widget="boolean_toggle"/>
+                                <field name="is_full_coverage" string="التغطية بالكامل" widget="boolean_toggle"/>
                                 <field name="bank_account_code" string="حساب البنك الخاص بالكود"/>
                             </group>
                         </group>
@@ -91,7 +111,7 @@
                 <list>
                     <field name="name"/>
                     <field name="partner_id"/>
-                    <field name="contract_id"/>
+                    <field name="contract_management_id"/>
                     <field name="amount"/>
                     <field name="coverage_amount"/>
                     <field name="expiry_date"/>
@@ -111,6 +131,6 @@
         <menuitem id="menu_bank_guarantee"
                   name="خطابات الضمان"
                   action="action_bank_guarantee"
-                  parent="account.account_invoicing_menu"/>
+                  parent="accountant.menu_accounting"/>
     </data>
 </odoo>

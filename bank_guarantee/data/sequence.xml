@@ -1,0 +1,10 @@
+<odoo>
+    <data noupdate="1">
+        <record id="seq_bank_guarantee" model="ir.sequence">
+            <field name="name">Bank Guarantee</field>
+            <field name="code">bank.guarantee</field>
+            <field name="prefix">BG/%(year)s/</field>
+            <field name="padding">4</field>
+        </record>
+    </data>
+</odoo>

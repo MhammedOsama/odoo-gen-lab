@@ -7,13 +7,16 @@ class BankGuarantee(models.Model):
     _description = 'Bank Guarantee'
     _inherit = ['mail.thread', 'mail.activity.mixin']
 
+    ref = fields.Char(default="New", readonly=True, copy=False)
+    parent_id = fields.Many2one('bank.guarantee', string="Original Guarantee")
+    is_extension = fields.Boolean(string="Extension")
     name = fields.Char(string="رقم خطاب الضمان", required=True, tracking=True)
     certificate_no = fields.Char(string="رقم الشهادة", tracking=True)
     actual_date = fields.Date(string="التاريخ الفعلي")
     guarantee_date = fields.Date(string="تاريخ خطاب الضمان")
     expiry_date = fields.Date(string="تاريخ إنتهاء خطاب الضمان", tracking=True)
 
-    contract_id = fields.Many2one('sale.order', string="رقم العقد")
+    contract_management_id = fields.Many2one('contract.management', string="رقم العقد")
     partner_id = fields.Many2one('res.partner', string="اسم العميل")
 
     amount = fields.Monetary(string="مبلغ خطاب الضمان", currency_field='currency_id')
@@ -40,6 +43,69 @@ class BankGuarantee(models.Model):
         ('confirmed', 'Confirmed'),
         ('reversed', 'Reversed'),
     ], default='draft', tracking=True)
+    child_ids = fields.One2many(
+        'bank.guarantee',
+        'parent_id',
+        string="Extensions"
+    )
+
+    child_count = fields.Integer(
+        compute='_compute_child_count'
+    )
+
+    def _compute_child_count(self):
+        for rec in self:
+            rec.child_count = len(rec.child_ids)
+
+    def action_view_children(self):
+        self.ensure_one()
+
+        return {
+            'type': 'ir.actions.act_window',
+            'name': 'Extensions',
+            'res_model': 'bank.guarantee',
+            'view_mode': 'list,form',
+            'domain': [('parent_id', '=', self.id)],
+            'context': {
+                'default_parent_id': self.id
+            }
+        }
+
+    def action_view_parent(self):
+        self.ensure_one()
+
+        return {
+            'type': 'ir.actions.act_window',
+            'name': 'Original Guarantee',
+            'res_model': 'bank.guarantee',
+            'view_mode': 'form',
+            'res_id': self.parent_id.id,
+        }
+
+    def action_extend(self):
+        self.ensure_one()
+
+        new_rec = self.create({
+            'parent_id': self.id,
+            'is_extension': True,
+
+            # 👇 انسخ البيانات المهمة
+            'name': 'CMP/' + self.name,
+            'partner_id': self.partner_id.id,
+            'amount': self.amount,
+            'journal_id': self.journal_id.id,
+            'bank_account_id': self.bank_account_id.id,
+            'guarantee_account_id': self.guarantee_account_id.id,
+            'coverage_account_id': self.coverage_account_id.id,
+        })
+
+        return {
+            'type': 'ir.actions.act_window',
+            'res_model': self._name,
+            'res_id': new_rec.id,
+            'view_mode': 'form',
+            'target': 'current',
+        }
 
     @api.depends('move_ids')
     def _compute_move_count(self):
@@ -112,25 +178,55 @@ class BankGuarantee(models.Model):
 
             rec.state = 'confirmed'
 
+    @api.constrains('is_full_coverage')
+    def _check_full_coverage(self):
+        for rec in self:
+            moves = []
+            if rec.is_full_coverage and rec.amount:
+                move2 = self.env['account.move'].create({
+                    'move_type': 'entry',
+                    'journal_id': rec.journal_id.id,
+                    'date': rec.actual_date or fields.Date.today(),
+                    'ref': _("خطاب الضمان بالكامل: %s") % rec.name,
+                    'bank_guarantee_id': rec.id,
+                    'line_ids': [
+                        (0, 0, {
+                            'account_id': rec.guarantee_account_id.id,
+                            'debit': rec.amount,
+                            'credit': 0,
+                            'name': _("خطاب الضمان %s") % rec.name,
+                        }),
+                        (0, 0, {
+                            'account_id': rec.bank_account_id.id,
+                            'debit': 0,
+                            'credit': rec.amount,
+                            'name': _("خطاب الضمان %s") % rec.name,
+                        }),
+                    ],
+                })
+                move2.action_post()
+                moves.append(move2)
+
+    @api.constrains('is_reversal')
     def action_reversal(self):
         for rec in self:
-            if rec.state != 'confirmed':
-                raise ValidationError(_("لابد أن يكون القيد مؤكد أولاً."))
+            if rec.is_reversal:
+                if rec.state != 'confirmed':
+                    raise ValidationError(_("لابد أن يكون القيد مؤكد أولاً."))
 
-            if not rec.move_ids:
-                raise ValidationError(_("لا يوجد قيود لعكسها."))
+                if not rec.move_ids:
+                    raise ValidationError(_("لا يوجد قيود لعكسها."))
 
-            for move in rec.move_ids.filtered(lambda m: m.state == 'posted'):
-                reversal = self.env['account.move.reversal'].create({
-                    'move_ids': [(4, move.id)],
-                    'date': fields.Date.today(),
-                    'reason': _("عكس خطاب الضمان: %s") % rec.name,
-                    'journal_id': rec.journal_id.id,
-                })
-                reversal.reverse_moves()
+                for move in rec.move_ids.filtered(lambda m: m.state == 'posted'):
+                    reversal = self.env['account.move.reversal'].create({
+                        'move_ids': [(4, move.id)],
+                        'date': fields.Date.today(),
+                        'reason': _("عكس خطاب الضمان: %s") % rec.name,
+                        'journal_id': rec.journal_id.id,
+                    })
+                    reversal.reverse_moves()
 
-            rec.is_reversal = True
-            rec.state = 'reversed'
+                rec.state = 'reversed'
 
     def action_view_moves(self):
         return {

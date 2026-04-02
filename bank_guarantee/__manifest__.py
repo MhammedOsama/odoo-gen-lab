@@ -11,9 +11,11 @@
         "account",
         "accountant",
         "sale_management",
+        "contract_management",
     ],
     'data': [
         "security/ir.model.access.csv",
+        "data/sequence.xml",
         'views/bank_guarantee_views.xml',
     ],
     'installable': True,
