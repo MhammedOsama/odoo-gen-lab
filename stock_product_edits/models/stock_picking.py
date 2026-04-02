@@ -1,4 +1,4 @@
-from odoo import models, _, fields
+from odoo import models, _, fields, api
 from odoo.exceptions import ValidationError
 
 
@@ -18,6 +18,27 @@ class StockPicking(models.Model):
         default=False,
         copy=False,
     )
+    need_approval = fields.Boolean(compute='_compute_need_approval')
+    has_approval = fields.Boolean()
+    approval_no = fields.Char()
+
+    def action_approve(self):
+        for rec in self:
+            if not rec.approval_no:
+                raise ValidationError(_("You should enter approval number"))
+            rec.has_approval = True
+            for move in rec.move_ids:
+                move.lot_ids.write({
+                    'has_approval': rec.has_approval,
+                    'need_approval': rec.need_approval,
+                })
+
+    @api.depends('picking_type_id','partner_id')
+    def _compute_need_approval(self):
+        for rec in self:
+            rec.need_approval = False
+            if rec.picking_type_id.code == 'incoming' and rec.partner_id.category_id.mapped('category_type') == ['external_vendor']:
+                rec.need_approval = True
 
     def _get_or_create_manual_lot(self, move):
         self.ensure_one()
@@ -389,10 +410,11 @@ class StockPicking(models.Model):
         for picking in self:
             for move in picking.move_ids:
                 if move.product_id and move.product_id.tracking in ('lot', 'serial'):
-                    if not move.manual_lot_name:
-                        raise ValidationError(_(
-                            "Please set Lot for product: %s"
-                        ) % move.product_id.display_name)
+                    if not self.env.context.get('skip_lot_validation'):
+                        if not move.manual_lot_name:
+                            raise ValidationError(_(
+                                "Please set Lot for product: %s"
+                            ) % move.product_id.display_name)
 
             picking._apply_manual_lot_on_move_lines()
 

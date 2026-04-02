@@ -10,6 +10,8 @@ class StockLot(models.Model):
         ('near_expiry', 'Near Expiry'),
         ('expired', 'Expired'),
     ], compute="_compute_state", store=True)
+    need_approval = fields.Boolean(default=True)
+    has_approval = fields.Boolean()
 
 
     @api.depends('expiration_date')

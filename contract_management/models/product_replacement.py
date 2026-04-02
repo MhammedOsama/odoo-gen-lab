@@ -8,6 +8,8 @@ class ProductReplacement(models.Model):
     name = fields.Char(default="New", readonly=True)
     invoice_id = fields.Many2one('account.move', required=True)
     partner_id = fields.Many2one('res.partner', required=True)
+    branch_id = fields.Many2one('res.partner')
+    hospital_id = fields.Many2one('res.partner')
     picking_id = fields.Many2one('stock.picking', required=True)
     line_ids = fields.One2many('product.replacement.line', 'replacement_id')
     difference_amount = fields.Float(compute="_compute_difference", store=True)
@@ -27,23 +29,83 @@ class ProductReplacement(models.Model):
         for rec in self:
             rec.remaining_amount = rec.difference_amount - rec.paid_amount
 
-    def action_pay(self):
-        for rec in self:
-            if rec.remaining_amount == 0:
-                raise UserError("Nothing to pay")
+    def _create_account_move(self):
+        move_obj = self.env['account.move']
 
-            # هنا تقدر تعمل popup أو تدفع كله
-            rec.paid_amount += rec.remaining_amount
+        for rec in self:
+
+            if rec.difference_amount == 0:
+                continue
+
+            partner = rec.partner_id
+
+            # 🧠 حساب العميل (Receivable)
+            receivable_account = partner.property_account_receivable_id
+
+            # 🧠 حساب فرق الاستبدال (اعمله في chart of accounts)
+            replacement_account = self.env['account.account'].search([
+                ('name', '=', 'Replacement Differences')
+            ], limit=1)
+
+            if not replacement_account:
+                raise UserError("Please create account: Replacement Differences")
+
+            amount = abs(rec.difference_amount)
+
+            # 🔴 العميل له فلوس (refund)
+            if rec.difference_amount < 0:
+                lines = [
+                    (0, 0, {
+                        'account_id': receivable_account.id,
+                        'partner_id': partner.id,
+                        'credit': amount,
+                        'debit': 0.0,
+                    }),
+                    (0, 0, {
+                        'account_id': replacement_account.id,
+                        'partner_id': partner.id,
+                        'debit': amount,
+                        'credit': 0.0,
+                    }),
+                ]
+
+            # 🟢 العميل عليه فلوس
+            else:
+                lines = [
+                    (0, 0, {
+                        'account_id': receivable_account.id,
+                        'partner_id': partner.id,
+                        'debit': amount,
+                        'credit': 0.0,
+                    }),
+                    (0, 0, {
+                        'account_id': replacement_account.id,
+                        'partner_id': partner.id,
+                        'credit': amount,
+                        'debit': 0.0,
+                    }),
+                ]
+
+            move = move_obj.create({
+                'move_type': 'entry',
+                'ref': rec.name,
+                'partner_id': partner.id,
+                'line_ids': lines,
+            })
+
+            move.action_post()
 
     @api.onchange('sale_order_id')
     def _onchange_sale_order(self):
         if self.sale_order_id:
             lines = [(5, 0, 0)]
             for line in self.sale_order_id.order_line:
+                old_lot = line.lot_ids[:1]
                 lines.append((0, 0, {
                     'old_product_id': line.product_id.id,
                     'old_qty': line.product_uom_qty,
                     'old_price': line.price_unit,
+                    'old_lot_id': old_lot.id if old_lot else False,
                 }))
             self.line_ids = lines
 
@@ -58,11 +120,15 @@ class ProductReplacement(models.Model):
             )[:1]
             self.picking_id = picking.id if picking else False
             self.partner_id = self.sale_order_id.partner_id.id
+            self.branch_id = self.sale_order_id.branch_id.id
+            self.hospital_id = self.sale_order_id.hospital_id.id
         else:
             self.line_ids = [(5, 0, 0)]
             self.invoice_id = False
             self.picking_id = False
             self.partner_id = False
+            self.branch_id = False
+            self.hospital_id = False
 
     # ───────── COMPUTE DIFFERENCE ─────────
     @api.depends('line_ids.old_total', 'line_ids.new_total')
@@ -107,40 +173,61 @@ class ProductReplacement(models.Model):
 
                 # 🔁 Return OLD
                 if line.old_qty > 0:
+                    # 🔁 Return OLD
+                    if line.old_qty > 0:
+                        move = self.env['stock.move'].create({
+                            'description_picking': line.old_product_id.display_name,
+                            'product_id': line.old_product_id.id,
+                            'product_uom_qty': line.old_qty,
+                            'product_uom': line.old_product_id.uom_id.id,
+                            'picking_id': return_picking.id,
+                            'location_id': return_picking.location_id.id,
+                            'location_dest_id': return_picking.location_dest_id.id,
+                            'company_id': self.env.company.id,
+                        })
 
-                    self.env['stock.move'].create({
-                        'description_picking': line.old_product_id.display_name,
-                        'product_id': line.old_product_id.id,
-                        'product_uom_qty': line.old_qty,
-                        'product_uom': line.old_product_id.uom_id.id,
-                        'picking_id': return_picking.id,
-                        'location_id': return_picking.location_id.id,
-                        'location_dest_id': return_picking.location_dest_id.id,
-                        'company_id': self.env.company.id,
-                        'manual_lot_name': line.old_lot_name,
-                    })
+                        self.env['stock.move.line'].create({
+                            'move_id': move.id,
+                            'picking_id': return_picking.id,
+                            'product_id': line.old_product_id.id,
+                            'product_uom_id': line.old_product_id.uom_id.id,
+                            'qty_done': line.old_qty,
+                            'location_id': return_picking.location_id.id,
+                            'location_dest_id': return_picking.location_dest_id.id,
+                            'lot_id': line.old_lot_id.id,
+                        })
 
-                # 🚚 Deliver NEW
-                if line.new_product_id and line.new_qty > 0:
+                    # 🚚 Deliver NEW
+                    if line.new_product_id and line.new_qty > 0:
+                        move = self.env['stock.move'].create({
+                            'description_picking': line.new_product_id.display_name,
+                            'product_id': line.new_product_id.id,
+                            'product_uom_qty': line.new_qty,
+                            'product_uom': line.new_product_id.uom_id.id,
+                            'picking_id': delivery_picking.id,
+                            'location_id': delivery_picking.location_id.id,
+                            'location_dest_id': delivery_picking.location_dest_id.id,
+                            'company_id': self.env.company.id,
+                        })
 
-                    self.env['stock.move'].create({
-                        'description_picking': line.new_product_id.display_name,
-                        'product_id': line.new_product_id.id,
-                        'product_uom_qty': line.new_qty,
-                        'product_uom': line.new_product_id.uom_id.id,
-                        'picking_id': delivery_picking.id,
-                        'location_id': delivery_picking.location_id.id,
-                        'location_dest_id': delivery_picking.location_dest_id.id,
-                        'company_id': self.env.company.id,
-                        'manual_lot_name': line.new_lot_name,
-                    })
+                        self.env['stock.move.line'].create({
+                            'move_id': move.id,
+                            'picking_id': delivery_picking.id,
+                            'product_id': line.new_product_id.id,
+                            'product_uom_id': line.new_product_id.uom_id.id,
+                            'qty_done': line.new_qty,
+                            'location_id': delivery_picking.location_id.id,
+                            'location_dest_id': delivery_picking.location_dest_id.id,
+                            'lot_id': line.new_lot_id.id,
+                        })
 
             # ✅ Confirm & Validate
-            return_picking.action_confirm()
-            return_picking.button_validate()
-
-            delivery_picking.action_confirm()
-            delivery_picking.button_validate()
+            # return_picking.with_context(skip_lot_validation=True).action_confirm()
+            # return_picking.with_context(skip_lot_validation=True).button_validate()
+            #
+            # delivery_picking.with_context(skip_lot_validation=True).action_confirm()
+            # delivery_picking.with_context(skip_lot_validation=True).button_validate()
+            rec._create_account_move()
 
             rec.state = 'done'
 
@@ -163,12 +250,14 @@ class ProductReplacementLine(models.Model):
     old_product_id = fields.Many2one('product.product', required=True)
     old_qty = fields.Float(required=True)
     old_price = fields.Float()
-    old_lot_name = fields.Char()
+    old_lot_id = fields.Many2one('stock.lot')
 
     new_product_id = fields.Many2one('product.product')
     new_qty = fields.Float()
     new_price = fields.Float()
-    new_lot_name = fields.Char()
+    new_lot_id = fields.Many2one('stock.lot',
+    domain="[('product_id', '=', new_product_id)]"
+    )
 
     old_total = fields.Float(compute="_compute_totals", store=True)
     new_total = fields.Float(compute="_compute_totals", store=True)
