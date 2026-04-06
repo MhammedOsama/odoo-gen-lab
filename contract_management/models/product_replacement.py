@@ -6,11 +6,11 @@ class ProductReplacement(models.Model):
     _description = "Product Replacement"
 
     name = fields.Char(default="New", readonly=True)
-    invoice_id = fields.Many2one('account.move', required=True)
+    invoice_id = fields.Many2one('account.move')
     partner_id = fields.Many2one('res.partner', required=True)
     branch_id = fields.Many2one('res.partner')
     hospital_id = fields.Many2one('res.partner')
-    picking_id = fields.Many2one('stock.picking', required=True)
+    picking_id = fields.Many2one('stock.picking')
     line_ids = fields.One2many('product.replacement.line', 'replacement_id')
     difference_amount = fields.Float(compute="_compute_difference", store=True)
     sale_order_id = fields.Many2one('sale.order', string="Sale Order")
@@ -233,13 +233,9 @@ class ProductReplacement(models.Model):
 
     @api.model
     def create(self, vals):
-        if isinstance(vals, dict):
-            if vals.get('name', 'New') == 'New':
-                vals['name'] = self.env['ir.sequence'].next_by_code('product.replacement')
-        elif isinstance(vals, list):
-            for v in vals:
-                if v.get('name', 'New') == 'New':
-                    v['name'] = self.env['ir.sequence'].next_by_code('product.replacement')
+        for v in vals:
+            if v.get('name', 'New') == 'New':
+                v['name'] = self.env['ir.sequence'].next_by_code('product.replacement')
         return super().create(vals)
 
 class ProductReplacementLine(models.Model):

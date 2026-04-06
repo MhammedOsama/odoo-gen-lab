@@ -4,27 +4,28 @@
     <record id="view_purchase_order_form_inherit_serial" model="ir.ui.view">
         <field name="name">purchase.order.form.inherit.serial</field>
         <field name="model">purchase.order</field>
-        <field name="inherit_id" ref="purchase.purchase_order_form" />
+        <field name="inherit_id" ref="purchase.purchase_order_form"/>
         <field name="arch" type="xml">
 
             <!-- analytic account فوق -->
             <xpath expr="//field[@name='partner_ref']" position="after">
-                <field name="analytic_account_id" />
+                <field name="analytic_account_id"/>
             </xpath>
 
             <!-- داخل order lines -->
             <xpath expr="//field[@name='order_line']/list/field[@name='product_qty']"
-                position="after">
+                   position="after">
                 <field name="lot_ids"
-                    widget="many2many_tags"
-                    context="{'default_product_id': product_id}"
-                    options="{'no_quick_create': True}"
-                    required="1" />
+                       widget="many2many_tags"
+                       context="{'default_product_id': product_id}"
+                       options="{'no_quick_create': True}"
+                       domain="[('product_id','=',product_id)]"
+                       required="1"/>
             </xpath>
 
             <xpath expr="//field[@name='order_line']/form//field[@name='product_qty']"
-                position="after">
-                <field name="lot_ids" widget="many2many_tags" />
+                   position="after">
+                <field name="lot_ids" widget="many2many_tags"/>
             </xpath>
 
         </field>

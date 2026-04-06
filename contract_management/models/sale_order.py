@@ -33,6 +33,57 @@ class SaleOrder(models.Model):
     replacement_ids = fields.One2many('product.replacement', 'sale_order_id')
     replacement_count = fields.Integer(compute='_compute_replacement_count')
 
+    @api.onchange('order_line', 'order_line.product_id', 'order_line.lot_id')
+    def _prepare_logistic_lines(self):
+        for rec in self:
+            for line in rec.order_line:
+                line.logistic_line_ids = [(5, 0, 0)]
+                rec.logistics_line_ids = [(5, 0, 0)]
+
+                if not line.product_id:
+                    continue
+
+                purchase_lines = self.env['purchase.logistics.line'].search([
+                    ('lot_ids', 'in', line.lot_id.id)
+                ])
+
+                vals_list = []
+
+                fields_to_copy = [
+                    'product_id',
+                    'remaining_qty',
+                    'contract_line_id',
+                    'length',
+                    'width',
+                    'height',
+                    'carton_qty',
+                    'carton_weight',
+                    'target_vacancy',
+                    'info',
+                ]
+
+                for pl in purchase_lines:
+                    vals = {}
+
+                    for f in fields_to_copy:
+                        field = pl._fields[f]
+                        value = pl[f]
+
+                        if field.type == 'many2one':
+                            value = value.id if value else False
+
+                        vals[f] = value
+
+                    vals.update({
+                        'sale_line_id': line.id,
+                        'order_id': line.order_id.id,
+                        # 'lot_ids': [(6, 0, pl.lot_ids.ids)],
+                    })
+
+                    vals_list.append((0, 0, vals))
+
+                line.logistic_line_ids = vals_list
+
     @api.onchange('analytic_account_id')
     def _onchange_analytic_account_id(self):
         for order in self:
@@ -453,6 +504,7 @@ class SaleLogisticsLine(models.Model):
 
     order_id = fields.Many2one('sale.order', ondelete='cascade')
     sale_line_id = fields.Many2one('sale.order.line', ondelete='cascade')
+    lot_ids = fields.Many2many('stock.lot')
     product_id = fields.Many2one('product.product', string="المنتج")
     remaining_qty = fields.Float(string="الكمية المتبقية")
     contract_line_id = fields.Many2one(

@@ -43,6 +43,10 @@ class BankGuarantee(models.Model):
         ('confirmed', 'Confirmed'),
         ('reversed', 'Reversed'),
     ], default='draft', tracking=True)
+    guarantee_type = fields.Selection([
+        ('primary', 'ابتدائي'),
+        ('final', 'نهائي')
+    ], default='', required=1)
     child_ids = fields.One2many(
         'bank.guarantee',
         'parent_id',
@@ -52,6 +56,13 @@ class BankGuarantee(models.Model):
     child_count = fields.Integer(
         compute='_compute_child_count'
     )
+
+    @api.model
+    def create(self, vals):
+        for v in vals:
+            if v.get('ref', 'New') == 'New':
+                v['ref'] = self.env['ir.sequence'].next_by_code('bank.guarantee')
+        return super().create(vals)
 
     def _compute_child_count(self):
         for rec in self:

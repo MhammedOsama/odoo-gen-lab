@@ -55,6 +55,7 @@
                                 <field name="is_extension" string="امتداد من الاصل" readonly="1"
                                        widget="boolean_toggle"/>
                                 <field name="name" string="رقم خطاب الضمان"/>
+                                <field name="guarantee_type" string="نوع خطاب الضمان"/>
                                 <field name="certificate_no" string="رقم الشهادة"/>
                                 <field name="journal_id"/>
                                 <field name="currency_id" invisible="1"/>
@@ -76,7 +77,7 @@
                         <separator string="بيانات المبلغ"/>
                         <group>
                             <group>
-                                <field name="amount" string="ميلخ خطاب الضمان"/>
+                                <field name="amount" string="مبلغ خطاب الضمان"/>
                                 <field name="coverage_amount" string="التغطية بخطاب الضمان"/>
                                 <field name="coverage_in_words" string="كتابة"/>
                             </group>

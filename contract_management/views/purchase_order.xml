@@ -49,6 +49,7 @@
                                 <field name="remaining_qty" optional="hide" />
                                 <field name="contract_line_id" optional="hide" />
                                 <field name="order_id" optional="hide" />
+                                <field name="lot_ids" widget="many2many_tags" optional="hide" />
                             </list>
                         </field>
                     </page>

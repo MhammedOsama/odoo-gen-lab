@@ -39,6 +39,26 @@ class PurchaseOrder(models.Model):
     import_approval_no = fields.Char(string="رقم الموافقة الاستيرادية")
     nafeza_no = fields.Char(string="رقم النافذة")
 
+    @api.onchange('order_line', 'order_line.product_id', 'order_line.lot_ids')
+    def _onchange_order_line_logistics(self):
+        self._rebuild_logistics_lines()
+
+    def _rebuild_logistics_lines(self):
+        for order in self:
+            lines_vals = []
+
+            for line in order.order_line:
+                if not line.product_id:
+                    continue
+
+                lines_vals.append((0, 0, {
+                    'product_id': line.product_id.id,
+                    'lot_ids': [(6, 0, line.lot_ids.ids)],
+                }))
+
+            # reset + add
+            order.logistics_line_ids = [(5, 0, 0)] + lines_vals
+
     @api.depends('contract_ids')
     def _compute_contract_no(self):
         for rec in self:
@@ -177,6 +197,7 @@ class PurchaseLogisticsLine(models.Model):
 
     order_id = fields.Many2one('purchase.order', ondelete='cascade')
     product_id = fields.Many2one('product.product', string="المنتج")
+    lot_ids = fields.Many2many('stock.lot')
     remaining_qty = fields.Float(string="الكمية المتبقية")
     contract_line_id = fields.Many2one(
         'contract.management.line',

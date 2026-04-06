@@ -17,26 +17,26 @@
                 <sheet>
                     <group>
                         <group>
-                            <field name="name"/>
-                            <field name="sale_order_id"/>
-                            <field name="partner_id"/>
-                            <field name="branch_id"/>
-                            <field name="hospital_id"/>
+                            <field name="name" readonly="state == 'done'"/>
+                            <field name="sale_order_id" readonly="state == 'done'"/>
+                            <field name="partner_id" readonly="state == 'done'"/>
+                            <field name="branch_id" readonly="state == 'done'"/>
+                            <field name="hospital_id" readonly="state == 'done'"/>
                             <field name="difference_amount" readonly="1"/>
                             <field name="paid_amount" readonly="1"/>
                             <field name="remaining_amount" readonly="1"/>
                         </group>
                         <group>
-                            <field name="create_uid"/>
-                            <field name="invoice_id"/>
-                            <field name="picking_id"/>
-                            <field name="create_date"/>
+                            <field name="create_uid" readonly="state == 'done'"/>
+                            <field name="invoice_id" readonly="state == 'done'"/>
+                            <field name="picking_id" readonly="state == 'done'"/>
+                            <field name="create_date" readonly="state == 'done'"/>
 
                         </group>
                     </group>
                     <notebook>
                         <page string="Lines">
-                            <field name="line_ids">
+                            <field name="line_ids" readonly="state == 'done'">
                                 <list editable="bottom">
                                     <field name="old_product_id"/>
                                     <field name="old_lot_id"/>
@@ -45,7 +45,9 @@
                                     <field name="old_total"/>
 
                                     <field name="new_product_id"/>
-                                    <field name="new_lot_id"/>
+                                    <field name="new_lot_id"
+                                           domain="[('product_id', '=', new_product_id)]"
+                                           context="{'default_product_id': new_product_id}"/>
                                     <field name="new_qty"/>
                                     <field name="new_price"/>
                                     <field name="new_total"/>
@@ -65,7 +67,7 @@
         <field name="view_mode">list,form</field>
     </record>
 
-        <!-- 2️⃣ Menu under Sales -->
+    <!-- 2️⃣ Menu under Sales -->
     <menuitem id="menu_replacement_root"
               name="Replacements"
               parent="sale.sale_menu_root"
