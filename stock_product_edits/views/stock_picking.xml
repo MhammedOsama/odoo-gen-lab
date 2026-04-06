@@ -5,39 +5,39 @@
         <record id="view_picking_form_inherit_note" model="ir.ui.view">
             <field name="name">stock.picking.form.inherit.note</field>
             <field name="model">stock.picking</field>
-            <field name="inherit_id" ref="stock.view_picking_form"/>
+            <field name="inherit_id" ref="stock.view_picking_form" />
             <field name="arch" type="xml">
 
-                <xpath expr="//field[@name='move_ids']/list/field[@name='product_id']"
-                       position="after">
-                    <field name="note" readonly="parent.state == 'done'"/>
-                    <field name="manual_lot_name" readonly="parent.state == 'done'"/>
-                    <field name="manual_expiry_date" readonly="parent.state == 'done'"/>
+                <xpath expr="//field[@name='picking_type_id']" position="after">
+                    <field name="analytic_account_id" />
+                    <field name="analytic_distribution" widget="analytic_distribution" />
+                    <field name="need_approval" invisible="1" />
+                    <field name="has_approval" invisible="1" />
+                    <field name="approval_no" invisible="not need_approval" />
                 </xpath>
 
                 <xpath expr="//field[@name='move_ids']/list/field[@name='product_id']"
-                       position="attributes">
+                    position="after">
+                    <field name="note" readonly="parent.state == 'done'" />
+                    <field name="manual_lot_name" readonly="parent.state == 'done'" />
+                    <field name="manual_expiry_date" readonly="parent.state == 'done'" />
+                </xpath>
+
+                <xpath expr="//field[@name='move_ids']/list/field[@name='product_id']"
+                    position="attributes">
                     <attribute name="readonly">parent.state == 'done'</attribute>
                 </xpath>
 
-                <!-- NEW START -->
                 <xpath expr="//sheet//group" position="inside">
-                    <field name="credit_note_id" readonly="1"/>
-                </xpath>
-                <!-- NEW END -->
-
-                <xpath expr="//field[@name='picking_type_id']" position="after">
-                    <field name="need_approval" invisible="1"/>
-                    <field name="has_approval" invisible="1"/>
-                    <field name="approval_no" invisible="not need_approval"/>
+                    <field name="credit_note_id" readonly="1" />
                 </xpath>
 
                 <xpath expr="//button[@name='action_cancel']" position="after">
                     <button name="action_approve"
-                            type="object"
-                            string="Approve"
-                            class="btn-primary"
-                            invisible="not need_approval or has_approval"
+                        type="object"
+                        string="Approve"
+                        class="btn-primary"
+                        invisible="not need_approval or has_approval"
                     />
                 </xpath>
 

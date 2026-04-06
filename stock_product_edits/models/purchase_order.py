@@ -1,10 +1,48 @@
 from odoo import models, fields, api, _
-from odoo.tools import date_utils
 from odoo.exceptions import ValidationError
 
 
 class PurchaseOrder(models.Model):
     _inherit = "purchase.order"
+
+    analytic_account_id = fields.Many2one(
+        'account.analytic.account',
+        string='Analytic Account'
+    )
+
+
+
+    @api.depends('analytic_account_id')
+    def _compute_analytic_distribution(self):
+        for order in self:
+            if order.analytic_account_id:
+                order.analytic_distribution = {
+                    str(order.analytic_account_id.id): 100.0
+                }
+            else:
+                order.analytic_distribution = False
+
+    def _inverse_analytic_distribution(self):
+        for order in self:
+            distribution = order.analytic_distribution or {}
+            if distribution and len(distribution) == 1:
+                analytic_id = list(distribution.keys())[0]
+                order.analytic_account_id = int(analytic_id)
+            else:
+                order.analytic_account_id = False
+
+    @api.onchange('analytic_account_id')
+    def _onchange_analytic_account_id(self):
+        for order in self:
+            distribution = False
+            if order.analytic_account_id:
+                distribution = {
+                    str(order.analytic_account_id.id): 100.0
+                }
+
+            for line in order.order_line.filtered(lambda l: not l.display_type):
+                line.analytic_account_id = order.analytic_account_id
+                line.analytic_distribution = distribution
 
     def button_confirm(self):
         for order in self:
@@ -26,6 +64,7 @@ class PurchaseOrder(models.Model):
                         _("You must add at least one Serial Number for product %s")
                         % line.product_id.display_name
                     )
+
                 if len(line.lot_ids) != int(line.product_qty):
                     raise ValidationError(
                         _("Serial count must match ordered quantity for %s")
@@ -61,9 +100,11 @@ class PurchaseOrder(models.Model):
                     })
                     po_line = order.order_line.filtered(
                         lambda l: l.product_id == move.product_id
-                    )
+                    )[:1]
+
                     if not po_line or not po_line.lot_ids:
                         continue
+
                     move.move_line_ids.unlink()
                     for lot in po_line.lot_ids:
                         self.env['stock.move.line'].create({
@@ -77,8 +118,7 @@ class PurchaseOrder(models.Model):
                             'lot_id': lot.id,
                         })
         return res
-
-
+    
 class PurchaseOrderLine(models.Model):
     _inherit = "purchase.order.line"
 
@@ -88,7 +128,6 @@ class PurchaseOrderLine(models.Model):
         'account.analytic.account',
         string='Analytic Account'
     )
-
 
     @api.onchange('analytic_account_id')
     def _onchange_analytic_account_id(self):
@@ -100,6 +139,20 @@ class PurchaseOrderLine(models.Model):
             else:
                 line.analytic_distribution = False
 
+    @api.model
+    def create(self, vals):
+        line = super().create(vals)
+        if (
+            line.order_id.analytic_account_id
+            and not line.display_type
+            and not line.analytic_distribution
+        ):
+            line.analytic_account_id = line.order_id.analytic_account_id
+            line.analytic_distribution = {
+                str(line.order_id.analytic_account_id.id): 100.0
+            }
+        return line
+
     def write(self, vals):
         res = super().write(vals)
 
@@ -110,12 +163,8 @@ class PurchaseOrderLine(models.Model):
                     continue
 
                 for picking in order.picking_ids.filtered(lambda p: p.state != 'cancel'):
-                    for move in picking.move_ids.filtered(
-                        lambda m: m.product_id == line.product_id
-                    ):
-                        move.filtered(
-                            lambda m: m.product_id == line.product_id
-                        ).write({
-                            'lot_ids': line.lot_ids.ids
+                    for move in picking.move_ids.filtered(lambda m: m.product_id == line.product_id):
+                        move.write({
+                            'lot_ids': [(6, 0, line.lot_ids.ids)]
                         })
         return res

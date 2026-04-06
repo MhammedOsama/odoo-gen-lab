@@ -5,6 +5,11 @@ from odoo.exceptions import UserError, ValidationError
 class AccountMove(models.Model):
     _inherit = "account.move"
 
+    analytic_account_id = fields.Many2one(
+        'account.analytic.account',
+        string='Analytic Account',
+    )
+
     upload = fields.Boolean()
     upload_date = fields.Date()
     upload_attachment_ids = fields.Many2many(
@@ -60,7 +65,6 @@ class AccountMove(models.Model):
         copy=False,
     )
 
-    # NEW FIELDS ABOVE TRACKING
     entity_name = fields.Char(string="اسم الجهة")
     entity_code = fields.Char(string="كود الجهة")
     invoice_number_ref = fields.Char(string="رقم الفاتورة")
@@ -94,6 +98,16 @@ class AccountMove(models.Model):
                 rec.approval_state = 'sales'
             else:
                 rec.approval_state = 'draft'
+
+    @api.onchange('analytic_account_id')
+    def _onchange_analytic_account_id(self):
+        for move in self:
+            distribution = {}
+            if move.analytic_account_id:
+                distribution = {str(move.analytic_account_id.id): 100.0}
+
+            for line in move.invoice_line_ids.filtered(lambda l: not l.display_type):
+                line.analytic_distribution = distribution
 
     def _is_admin_user(self):
         return self.env.user.has_group('base.group_system')
@@ -230,6 +244,24 @@ class AccountMove(models.Model):
             if has_saved_tracking_data:
                 raise UserError(_("Only Administrator can edit tracking data after saving."))
 
+    def write(self, vals):
+        vals = dict(vals)
+        res = super().write(vals)
+
+        if 'analytic_account_id' in vals:
+            for move in self:
+                distribution = {}
+                if move.analytic_account_id:
+                    distribution = {str(move.analytic_account_id.id): 100.0}
+
+                move.invoice_line_ids.filtered(
+                    lambda l: not l.display_type
+                ).write({
+                    'analytic_distribution': distribution,
+                })
+
+        return res
+
     def action_sales_approve(self):
         for rec in self:
             if rec.state != 'draft':
@@ -266,22 +298,14 @@ class AccountMove(models.Model):
                 'accountant_approved_date': False,
             })
 
-    def write(self, vals):
-        vals = dict(vals)
-        self._check_tracking_edit_permissions(vals)
-        self._check_required_header_before_tracking(vals)
-        vals = self._cleanup_tracking_sequence(vals)
-        self._check_tracking_order(vals)
-        return super().write(vals)
-
     def action_post(self):
         for rec in self:
             if rec.move_type != 'entry':
                 if not rec.accountant_approved:
                     raise UserError(_("Accountant approval is required before confirming/posting the invoice."))
         return super().action_post()
-    
-    
+
+
 class AccountMoveLine(models.Model):
     _inherit = "account.move.line"
 
@@ -295,6 +319,32 @@ class AccountMoveLine(models.Model):
         compute="_compute_lot_data",
         string="Expiration Dates"
     )
+
+    @api.model
+    def create(self, vals):
+        line = super().create(vals)
+
+        if line.move_id.analytic_account_id and not line.display_type:
+            if not line.analytic_distribution:
+                line.write({
+                    'analytic_distribution': {
+                        str(line.move_id.analytic_account_id.id): 100.0
+                    }
+                })
+
+        return line
+
+
+    def write(self, vals):
+        res = super().write(vals)
+
+        for line in self.filtered(lambda l: not l.display_type):
+            if not line.analytic_distribution and line.move_id.analytic_account_id:
+                line.analytic_distribution = {
+                    str(line.move_id.analytic_account_id.id): 100.0
+                }
+
+        return res
 
     @api.depends('sale_line_ids.move_ids.move_line_ids.lot_id')
     def _compute_lot_data(self):

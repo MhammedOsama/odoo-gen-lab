@@ -14,8 +14,14 @@ CONTAINER_MAX_WEIGHT = {
     '40hc': 26500,
 }
 
+
 class SaleOrder(models.Model):
     _inherit = "sale.order"
+
+    analytic_account_id = fields.Many2one(
+        'account.analytic.account',
+        string='Analytic Account'
+    )
 
     contract_id = fields.Many2one('contract.management', string="Contract")
     contract_no = fields.Char(string="Contract No")
@@ -26,6 +32,19 @@ class SaleOrder(models.Model):
     branch_ref = fields.Char(compute="_compute_branch_ref", inverse="_inverse_branch_ref", store=True)
     replacement_ids = fields.One2many('product.replacement', 'sale_order_id')
     replacement_count = fields.Integer(compute='_compute_replacement_count')
+
+    @api.onchange('analytic_account_id')
+    def _onchange_analytic_account_id(self):
+        for order in self:
+            distribution = False
+            if order.analytic_account_id:
+                distribution = {
+                    str(order.analytic_account_id.id): 100.0
+                }
+
+            for line in order.order_line.filtered(lambda l: not l.display_type):
+                line.analytic_account_id = order.analytic_account_id
+                line.analytic_distribution = distribution
 
     def _compute_replacement_count(self):
         for rec in self:
@@ -116,6 +135,16 @@ class SaleOrder(models.Model):
             if not order.payment_term_id:
                 raise ValidationError(_("Please set Payment Terms before confirming the sales order."))
 
+            if not order.analytic_account_id:
+                raise ValidationError(_("Please set Analytic Account before confirming the sales order."))
+
+            for line in order.order_line.filtered(lambda l: not l.display_type):
+                if not line.analytic_distribution:
+                    raise ValidationError(
+                        _("You must set Analytic Distribution for product %s")
+                        % line.product_id.display_name
+                    )
+
             if not order.contract_id:
                 contract = self.env['contract.management'].search([
                     ('contract_type', '=', 'customer'),
@@ -141,25 +170,23 @@ class SaleOrder(models.Model):
         for order in self:
             for picking in order.picking_ids.filtered(lambda p: p.state not in ['done', 'cancel']):
                 for move in picking.move_ids:
-                    sol = order.order_line.filtered(lambda l: l.product_id == move.product_id)
-                    if not sol or not sol.lot_ids:
+                    sol = order.order_line.filtered(lambda l: l.product_id == move.product_id)[:1]
+                    if not sol or not sol.lot_id:
                         continue
 
-                    # مسح القديم
                     move.move_line_ids.unlink()
 
-                    # عمل move_line جديد لكل lot
-                    for lot in sol.lot_ids:
-                        self.env['stock.move.line'].create({
-                            'move_id': move.id,
-                            'picking_id': picking.id,
-                            'product_id': move.product_id.id,
-                            'product_uom_id': move.product_uom.id,
-                            'qty_done': 1,  # أو حسب حاجتك
-                            'location_id': move.location_id.id,
-                            'location_dest_id': move.location_dest_id.id,
-                            'lot_id': lot.id,
-                        })
+                    self.env['stock.move.line'].create({
+                        'move_id': move.id,
+                        'picking_id': picking.id,
+                        'product_id': move.product_id.id,
+                        'product_uom_id': move.product_uom.id,
+                        'qty_done': move.product_uom_qty or 1,
+                        'location_id': move.location_id.id,
+                        'location_dest_id': move.location_dest_id.id,
+                        'lot_id': sol.lot_id.id,
+                    })
+
         self.picking_ids.write({
             'state': 'draft'
         })
@@ -203,6 +230,11 @@ class SaleOrder(models.Model):
 class SaleOrderLine(models.Model):
     _inherit = "sale.order.line"
 
+    analytic_account_id = fields.Many2one(
+        'account.analytic.account',
+        string='Analytic Account'
+    )
+
     product_image = fields.Binary(string="Product Image", attachment=True)
     product_image_filename = fields.Char(string="Image Filename")
 
@@ -220,12 +252,41 @@ class SaleOrderLine(models.Model):
     contract_id = fields.Many2one('contract.management', string="Contract")
     cost_price = fields.Float(string="Cost Price", compute="_compute_cost_price", store=True)
     has_skip_prices_validation = fields.Boolean(compute='_compute_has_skip_prices_validation')
-    lot_ids = fields.Many2many('stock.lot')
+    lot_id = fields.Many2one(
+        'stock.lot',
+        string='Lot',
+        domain="[('product_id', '=', product_id)]"
+    )
     logistic_line_ids = fields.One2many(
         'sale.logistics.line',
         'sale_line_id',
         string="Logistics"
     )
+
+    @api.onchange('analytic_account_id')
+    def _onchange_analytic_account_id(self):
+        for line in self:
+            if line.analytic_account_id:
+                line.analytic_distribution = {
+                    str(line.analytic_account_id.id): 100.0
+                }
+            else:
+                line.analytic_distribution = False
+
+    @api.model
+    def create(self, vals):
+        line = super().create(vals)
+        if (
+            line.order_id
+            and line.order_id.analytic_account_id
+            and not line.display_type
+            and not line.analytic_distribution
+        ):
+            line.analytic_account_id = line.order_id.analytic_account_id
+            line.analytic_distribution = {
+                str(line.order_id.analytic_account_id.id): 100.0
+            }
+        return line
 
     @api.constrains('product_id')
     def _prepare_logistic_lines(self):
@@ -243,8 +304,6 @@ class SaleOrderLine(models.Model):
         ]
 
         for line in self:
-
-            # 🧹 امسح القديم
             line.logistic_line_ids.unlink()
             line.order_id.logistics_line_ids.unlink()
 
@@ -269,8 +328,8 @@ class SaleOrderLine(models.Model):
 
                     vals[f] = value
 
-                vals['sale_line_id'] = line.id  # مهم جدًا
-                vals['order_id'] = line.order_id.id  # مهم جدًا
+                vals['sale_line_id'] = line.id
+                vals['order_id'] = line.order_id.id
 
                 vals_list.append(vals)
 
@@ -280,26 +339,22 @@ class SaleOrderLine(models.Model):
     def write(self, vals):
         res = super().write(vals)
 
-        if 'lot_ids' in vals:
+        if 'lot_id' in vals:
             for line in self:
                 order = line.order_id
-                # نشتغل بس لو confirmed
-                if order.state not in ['purchase', 'done']:
+                if order.state not in ['sale', 'done']:
                     continue
 
                 for picking in order.picking_ids.filtered(lambda p: p.state != 'cancel'):
                     for move in picking.move_ids.filtered(
                         lambda m: m.product_id == line.product_id
                     ):
-                        # الجزئية دي غلط علشان في الشاشة بتاعة stock move بيقول انه استلم حاجات بس stock move line مستلم حاجات تانية
-                        # الصح اننا نعدل stock move line وده مش هينفع علشان اتحولت done
                         move.filtered(
                             lambda m: m.product_id == line.product_id
                         ).write({
-                            'lot_ids': line.lot_ids.ids
+                            'lot_id': line.lot_id.id
                         })
         return res
-
 
     def _compute_has_skip_prices_validation(self):
         for rec in self:
@@ -405,14 +460,12 @@ class SaleLogisticsLine(models.Model):
         string="العقد",
         ondelete='set null',
     )
-    # ===== بيانات الكرتونة =====
     length = fields.Float(string="الطول (cm)")
     width = fields.Float(string="العرض (cm)")
     height = fields.Float(string="الارتفاع (cm)")
     carton_qty = fields.Float(string="عدد الكراتين")
     carton_weight = fields.Float(string="وزن الكرتونة (كجم)")
 
-    # ===== الحسابات =====
     carton_volume = fields.Float(
         string="حجم الكرتونة (م³)",
         compute='_compute_all', store=True, digits=(12, 6)
@@ -495,10 +548,7 @@ class SaleLogisticsLine(models.Model):
         'target_vacancy'
     )
     def _compute_all(self):
-
         for rec in self:
-
-            # ===== تحقق من البيانات =====
             if not rec.length or not rec.width or not rec.height or not rec.carton_qty or not rec.carton_weight:
                 rec.carton_volume = 0
                 rec.total_volume = 0
@@ -515,74 +565,58 @@ class SaleLogisticsLine(models.Model):
                 rec.utilization_ratio = 0
                 continue
 
-            # ===== حجم الكرتونة =====
-            carton_vol = round(
-                (rec.length * rec.width * rec.height) / 1_000_000, 6)
+            carton_vol = round((rec.length * rec.width * rec.height) / 1_000_000, 6)
+            total_vol = carton_vol * rec.carton_qty
+            total_weight = rec.carton_weight * rec.carton_qty
+
+            selected_container = False
+            containers_needed = 0
+            max_weight = 0
+            vacancy_ratio = 0
+            empty_volume = 0
+            empty_weight = 0
+            remaining_cartons = 0
+            complement_cartons = 0
+            complement_suitable = ''
+            utilization_ratio = 0
+
+            for container, volume in CONTAINER_VOLUMES.items():
+                weight_limit = CONTAINER_MAX_WEIGHT[container]
+
+                needed_by_volume = math.ceil(total_vol / volume) if volume else 0
+                needed_by_weight = math.ceil(total_weight / weight_limit) if weight_limit else 0
+                needed = max(needed_by_volume, needed_by_weight, 1)
+
+                used_volume_per_container = total_vol / needed
+                used_weight_per_container = total_weight / needed
+
+                current_vacancy = ((volume - used_volume_per_container) / volume) * 100 if volume else 0
+
+                if used_volume_per_container <= volume and used_weight_per_container <= weight_limit:
+                    selected_container = container
+                    containers_needed = needed
+                    max_weight = weight_limit
+                    vacancy_ratio = current_vacancy
+                    empty_volume = max(volume - used_volume_per_container, 0)
+                    empty_weight = max(weight_limit - used_weight_per_container, 0)
+
+                    if carton_vol:
+                        remaining_cartons = math.floor(empty_volume / carton_vol)
+                        complement_cartons = remaining_cartons
+
+                    utilization_ratio = (used_volume_per_container / volume) * 100 if volume else 0
+                    break
+
             rec.carton_volume = carton_vol
-
-            # ===== الحجم الكلي =====
-            total_vol = round(carton_vol * rec.carton_qty, 5)
             rec.total_volume = total_vol
-
-            # ===== الوزن الكلي =====
-            total_w = round(rec.carton_weight * rec.carton_qty, 2)
-            rec.total_weight = total_w
-
-            # ===== تحديد نوع الحاوية =====
-            if total_vol <= CONTAINER_VOLUMES['20ft'] and total_w <= CONTAINER_MAX_WEIGHT['20ft']:
-                ctype = '20ft'
-            elif total_vol <= CONTAINER_VOLUMES['40ft'] and total_w <= CONTAINER_MAX_WEIGHT['40ft']:
-                ctype = '40ft'
-            else:
-                ctype = '40hc'
-
-            rec.container_type = ctype
-            rec.max_weight = CONTAINER_MAX_WEIGHT[ctype]
-
-            # ===== عدد الحاويات =====
-            cvol = CONTAINER_VOLUMES[ctype]
-            containers = math.ceil(total_vol / cvol) if total_vol else 1
-            rec.containers_needed = containers
-
-            # ===== نسبة الفراغ =====
-            rec.vacancy_ratio = round(
-                1 - (total_vol / (containers * cvol)), 4)
-
-            # ===== الحجم الفارغ =====
-            empty_vol = round((containers * cvol) - total_vol, 4)
-            rec.empty_volume = empty_vol
-
-            # ===== الوزن الفارغ =====
-            rec.empty_weight = round(
-                (CONTAINER_MAX_WEIGHT[ctype] * containers) - total_w, 2)
-
-            # ===== الكراتين الممكن تحميلها =====
-            max_by_vol = math.floor(cvol / carton_vol) if carton_vol else 0
-            max_by_weight = math.floor(
-                CONTAINER_MAX_WEIGHT[ctype] / rec.carton_weight) if rec.carton_weight else 0
-
-            max_cartons = min(max_by_vol, max_by_weight)
-
-            rec.remaining_cartons = max(
-                0, (containers * max_cartons) - rec.carton_qty)
-
-            # ===== المتمم للحاوية =====
-            complement = math.floor(empty_vol / carton_vol) if carton_vol else 0
-            rec.complement_cartons = complement
-
-            # ===== صلاحية الصنف لإكمال الحاوية =====
-            used_ratio = (
-                                 (rec.carton_qty + complement) * carton_vol) / (containers * cvol)
-
-            remaining_pct = 1 - used_ratio
-            threshold = (rec.target_vacancy or 5.0) / 100
-
-            if remaining_pct < 0:
-                rec.complement_suitable = 'غير مناسب'
-            elif remaining_pct <= threshold:
-                rec.complement_suitable = 'مناسب'
-            else:
-                rec.complement_suitable = 'غير مناسب'
-
-            # ===== نسبة الاستغلال =====
-            rec.utilization_ratio = round(used_ratio, 4)
+            rec.container_type = selected_container
+            rec.total_weight = total_weight
+            rec.max_weight = max_weight
+            rec.containers_needed = containers_needed
+            rec.vacancy_ratio = vacancy_ratio
+            rec.empty_volume = empty_volume
+            rec.empty_weight = empty_weight
+            rec.remaining_cartons = remaining_cartons
+            rec.complement_cartons = complement_cartons
+            rec.complement_suitable = complement_suitable
+            rec.utilization_ratio = utilization_ratio

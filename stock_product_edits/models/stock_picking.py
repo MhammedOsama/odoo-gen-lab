@@ -22,6 +22,89 @@ class StockPicking(models.Model):
     has_approval = fields.Boolean()
     approval_no = fields.Char()
 
+    # =========================
+    # Analytic Fields
+    # =========================
+    analytic_account_id = fields.Many2one(
+        'account.analytic.account',
+        string='Analytic Account',
+        copy=False,
+    )
+    analytic_distribution = fields.Json(
+        string='Analytic Distribution',
+        copy=False,
+    )
+    analytic_precision = fields.Integer(
+        string='Analytic Precision',
+        default=2,
+    )
+
+    @api.onchange('analytic_account_id')
+    def _onchange_analytic_account_id(self):
+        for picking in self:
+            distribution = False
+            if picking.analytic_account_id:
+                distribution = {
+                    str(picking.analytic_account_id.id): 100.0
+                }
+
+            picking.analytic_distribution = distribution
+
+            for move in picking.move_ids:
+                move.analytic_account_id = picking.analytic_account_id
+                move.analytic_distribution = distribution
+
+    @api.onchange('analytic_distribution')
+    def _onchange_analytic_distribution(self):
+        for picking in self:
+            distribution = picking.analytic_distribution or {}
+            if distribution and len(distribution) == 1:
+                analytic_id = list(distribution.keys())[0]
+                picking.analytic_account_id = int(analytic_id)
+            else:
+                picking.analytic_account_id = False
+
+    def write(self, vals):
+        res = super().write(vals)
+
+        for picking in self:
+            if 'analytic_account_id' in vals:
+                distribution = False
+                if picking.analytic_account_id:
+                    distribution = {
+                        str(picking.analytic_account_id.id): 100.0
+                    }
+
+                if picking.analytic_distribution != distribution:
+                    super(StockPicking, picking).write({
+                        'analytic_distribution': distribution
+                    })
+
+                for move in picking.move_ids:
+                    move.write({
+                        'analytic_account_id': picking.analytic_account_id.id if picking.analytic_account_id else False,
+                        'analytic_distribution': distribution,
+                    })
+
+            elif 'analytic_distribution' in vals:
+                distribution = picking.analytic_distribution or {}
+                analytic_id = False
+                if distribution and len(distribution) == 1:
+                    analytic_id = int(list(distribution.keys())[0])
+
+                if picking.analytic_account_id.id != analytic_id:
+                    super(StockPicking, picking).write({
+                        'analytic_account_id': analytic_id
+                    })
+
+                for move in picking.move_ids:
+                    move.write({
+                        'analytic_account_id': analytic_id,
+                        'analytic_distribution': distribution or False,
+                    })
+
+        return res
+
     def action_approve(self):
         for rec in self:
             if not rec.approval_no:
@@ -33,7 +116,7 @@ class StockPicking(models.Model):
                     'need_approval': rec.need_approval,
                 })
 
-    @api.depends('picking_type_id','partner_id')
+    @api.depends('picking_type_id', 'partner_id')
     def _compute_need_approval(self):
         for rec in self:
             rec.need_approval = False
@@ -54,14 +137,12 @@ class StockPicking(models.Model):
             ('company_id', 'in', [False, self.company_id.id]),
         ], limit=1)
 
-        # ❌ ممنوع create
         if not lot:
             raise ValidationError(_(
                 "Lot '%s' already exists or must be created manually.\n"
                 "Please select an existing lot."
             ) % lot_name)
 
-        # update expiry لو محتاج
         if move.manual_expiry_date:
             lot.expiration_date = move.manual_expiry_date
 
@@ -80,7 +161,7 @@ class StockPicking(models.Model):
                 if not lot:
                     continue
 
-                target_mls =  move.move_line_ids
+                target_mls = move.move_line_ids
                 qty_to_set = move.product_uom_qty or 0.0
 
                 if target_mls:
@@ -88,11 +169,6 @@ class StockPicking(models.Model):
                         ml.write({
                             'lot_id': lot.id,
                             'lot_name': False,
-                            'qty_done': qty_to_set,
-                        })
-                    ml.write({
-                            'lot_id': lot.id,
-                            'lot_name': False, 
                             'qty_done': qty_to_set,
                         })
                 else:
@@ -204,41 +280,26 @@ class StockPicking(models.Model):
     def _get_related_sale_order(self):
         self.ensure_one()
 
-        print("RETURN PICKING:", self.name)
-        print("RETURN ORIGIN:", self.origin)
-        print("RETURN SALE ID:", self.sale_id)
-
         if self.sale_id:
-            print("FOUND SALE FROM RETURN:", self.sale_id.name)
             return self.sale_id
 
         sale_lines = self.move_ids.mapped('sale_line_id')
         if sale_lines:
-            print("FOUND SALE FROM RETURN MOVES:", sale_lines[0].order_id.name)
             return sale_lines[0].order_id
 
         original_picking_name = (self.origin or '').replace('Return of ', '', 1).strip()
-        print("ORIGINAL PICKING NAME:", original_picking_name)
 
         if original_picking_name:
             original_picking = self.env['stock.picking'].sudo().search([
                 ('name', '=', original_picking_name)
             ], limit=1)
 
-            print("ORIGINAL PICKING FOUND:", original_picking)
-
             if original_picking:
-                print("ORIGINAL PICKING SALE ID:", original_picking.sale_id)
-
                 if original_picking.sale_id:
-                    print("FOUND SALE FROM ORIGINAL PICKING:", original_picking.sale_id.name)
                     return original_picking.sale_id
 
                 original_sale_lines = original_picking.move_ids.mapped('sale_line_id')
-                print("ORIGINAL PICKING SALE LINES:", original_sale_lines)
-
                 if original_sale_lines:
-                    print("FOUND SALE FROM ORIGINAL PICKING MOVES:", original_sale_lines[0].order_id.name)
                     return original_sale_lines[0].order_id
 
         return self.env['sale.order']
@@ -247,19 +308,15 @@ class StockPicking(models.Model):
         self.ensure_one()
 
         sale_order = self._get_related_sale_order()
-        print("FINAL SALE ORDER:", sale_order)
 
         if sale_order:
             invoices = sale_order.sudo().invoice_ids.filtered(
                 lambda m: m.move_type == 'out_invoice' and m.state == 'posted'
             )
-            print("INVOICES FROM SALE ORDER:", invoices)
-
             if invoices:
                 return invoices[:1]
 
         original_picking_name = (self.origin or '').replace('Return of ', '', 1).strip()
-        print("SEARCH INVOICE WITH ORIGINAL PICKING NAME:", original_picking_name)
 
         if original_picking_name:
             invoice = self.env['account.move'].sudo().search([
@@ -270,13 +327,10 @@ class StockPicking(models.Model):
                 ('ref', 'ilike', original_picking_name),
             ], limit=1)
 
-            print("INVOICE FROM PICKING NAME SEARCH:", invoice)
-
             if invoice:
                 return invoice
 
         customer = self.partner_id
-        print("RETURN CUSTOMER:", customer)
 
         if customer:
             invoice = self.env['account.move'].sudo().search([
@@ -284,8 +338,6 @@ class StockPicking(models.Model):
                 ('state', '=', 'posted'),
                 ('partner_id', '=', customer.id),
             ], order='invoice_date desc, id desc', limit=1)
-
-            print("LAST CUSTOMER INVOICE:", invoice)
 
             if invoice:
                 return invoice
@@ -409,6 +461,13 @@ class StockPicking(models.Model):
     def button_validate(self):
         for picking in self:
             for move in picking.move_ids:
+                if not move.analytic_distribution:
+                    raise ValidationError(
+                        _("You must set Analytic Distribution for product %s")
+                        % move.product_id.display_name
+                    )
+
+            for move in picking.move_ids:
                 if move.product_id and move.product_id.tracking in ('lot', 'serial'):
                     if not self.env.context.get('skip_lot_validation'):
                         if not move.manual_lot_name:
@@ -425,5 +484,86 @@ class StockPicking(models.Model):
             done_returns._create_credit_note_for_return()
             done_returns._notify_specific_accountant_inbox()
             done_returns._create_accountant_activity()
+
+        return res
+
+
+class StockMove(models.Model):
+    _inherit = "stock.move"
+
+    analytic_account_id = fields.Many2one(
+        'account.analytic.account',
+        string='Analytic Account',
+        copy=False,
+    )
+    analytic_distribution = fields.Json(
+        string='Analytic Distribution',
+        copy=False,
+    )
+    analytic_precision = fields.Integer(
+        string='Analytic Precision',
+        default=2,
+    )
+
+    @api.onchange('analytic_account_id')
+    def _onchange_analytic_account_id(self):
+        for move in self:
+            if move.analytic_account_id:
+                move.analytic_distribution = {
+                    str(move.analytic_account_id.id): 100.0
+                }
+            else:
+                move.analytic_distribution = False
+
+    @api.onchange('analytic_distribution')
+    def _onchange_analytic_distribution(self):
+        for move in self:
+            distribution = move.analytic_distribution or {}
+            if distribution and len(distribution) == 1:
+                move.analytic_account_id = int(list(distribution.keys())[0])
+            else:
+                move.analytic_account_id = False
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            if vals.get('picking_id') and not vals.get('analytic_distribution'):
+                picking = self.env['stock.picking'].browse(vals['picking_id'])
+                if picking.analytic_account_id:
+                    vals['analytic_account_id'] = picking.analytic_account_id.id
+                    vals['analytic_distribution'] = {
+                        str(picking.analytic_account_id.id): 100.0
+                    }
+        return super().create(vals_list)
+
+    def write(self, vals):
+        res = super().write(vals)
+
+        for move in self:
+            if 'analytic_account_id' in vals:
+                if move.analytic_account_id:
+                    super(StockMove, move).write({
+                        'analytic_distribution': {
+                            str(move.analytic_account_id.id): 100.0
+                        }
+                    })
+                else:
+                    super(StockMove, move).write({
+                        'analytic_distribution': False
+                    })
+
+            elif 'analytic_distribution' in vals:
+                distribution = move.analytic_distribution or {}
+                if distribution and len(distribution) == 1:
+                    analytic_id = int(list(distribution.keys())[0])
+                    if move.analytic_account_id.id != analytic_id:
+                        super(StockMove, move).write({
+                            'analytic_account_id': analytic_id
+                        })
+                else:
+                    if move.analytic_account_id:
+                        super(StockMove, move).write({
+                            'analytic_account_id': False
+                        })
 
         return res

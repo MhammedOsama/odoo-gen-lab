@@ -1,127 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <data>
         <record id="view_sale_order_form_inherit_contract" model="ir.ui.view">
             <field name="name">sale.order.form.inherit.contract</field>
             <field name="model">sale.order</field>
-            <field name="inherit_id" ref="sale.view_order_form"/>
+            <field name="inherit_id" ref="sale.view_order_form" />
             <field name="arch" type="xml">
 
                 <xpath expr="//div[@name='button_box']" position="inside">
                     <button name="action_open_replacements"
-                            type="object"
-                            class="oe_stat_button"
-                            icon="fa-refresh">
-                        <field name="replacement_count" widget="statinfo" string="Replacements"/>
+                        type="object"
+                        class="oe_stat_button"
+                        icon="fa-refresh">
+                        <field name="replacement_count" widget="statinfo" string="Replacements" />
                     </button>
-
                 </xpath>
+
                 <xpath expr="/form//field[@name='state']" position="after">
                     <button name="action_create_replacement"
-                            type="object"
-                            string="Replace"
-                            class="btn-primary"/>
+                        type="object"
+                        string="Replace"
+                        class="btn-primary" />
                 </xpath>
 
-                <!-- product domain -->
                 <xpath expr="//field[@name='order_line']//field[@name='product_id']"
-                       position="attributes">
+                    position="attributes">
                     <attribute name="domain">[('id','in',parent.available_product_ids)]</attribute>
                 </xpath>
 
-                <!-- Branch + Branch Ref (ثابت قبل/بعد confirm) -->
                 <xpath expr="//sheet//field[@name='partner_id'][1]" position="after">
                     <field name="branch_id"
-                           placeholder="Branch"
-                           domain="[('parent_id','=', partner_id)]"
-                           context="{'branch_only_name': True}"
-                           options="{'no_create': True}"
-                           readonly="state in ('sale','cancel')"/>
+                        placeholder="Branch"
+                        domain="[('parent_id','=', partner_id)]"
+                        context="{'branch_only_name': True}"
+                        options="{'no_create': True}"
+                        readonly="state in ('sale','cancel')" />
                     <field name="hospital_id"
-                           context="{'branch_only_name': True}"
-                           placeholder="Hospital"
-                           options="{'no_create': True}"
-                           readonly="state in ('sale','cancel')"/>
-                    <field name="branch_ref" readonly="1"/>
+                        context="{'branch_only_name': True}"
+                        placeholder="Hospital"
+                        options="{'no_create': True}"
+                        readonly="state in ('sale','cancel')" />
+                    <field name="branch_ref" readonly="1" />
                 </xpath>
+
                 <xpath expr="//field[@name='order_line']/list/field[@name='product_id']"
-                       position="after">
+                    position="after">
                     <field name="product_image" widget="image" class="oe_avatar"
-                           options="{'size': [50, 50], 'preview_image': 'product_image'}"
-                           filename="product_image_filename"/>
+                        options="{'size': [50, 50], 'preview_image': 'product_image'}"
+                        filename="product_image_filename" />
                 </xpath>
-                <!-- contract fields after currency -->
+
                 <xpath expr="//field[@name='currency_id']" position="after">
+                    <field name="analytic_account_id" />
                     <field name="contract_id"
-                           domain="[('contract_type','=','customer'),('partner_id','=',partner_id),('expiry_state','!=','expired')]"/>
-                    <field name="contract_no" readonly="1"/>
-                    <field name="available_product_ids" invisible="1"/>
+                        domain="[('contract_type','=','customer'),('partner_id','=',partner_id),('expiry_state','!=','expired')]" />
+                    <field name="contract_no" readonly="1" />
+                    <field name="available_product_ids" invisible="1" />
                 </xpath>
 
                 <xpath expr="//notebook" position="inside">
-                    <!-- page logistics -->
                     <page string="Logistics">
                         <field name="logistics_line_ids">
                             <list editable="bottom">
-                                <!-- بيانات المنتج -->
-                                <field name="product_id" readonly="1" force_save="1"/>
-                                <field name="carton_qty"/>
-                                <field name="carton_weight"/>
-
-                                <!-- أبعاد الكرتونة -->
-                                <field name="length"/>
-                                <field name="width"/>
-                                <field name="height"/>
-
-                                <!-- الحجم -->
-                                <field name="carton_volume" readonly="1" optional="show"/>
-                                <field name="total_volume" readonly="1" optional="show"/>
-
-                                <!-- الوزن -->
-                                <field name="total_weight" readonly="1" optional="show"/>
-
-                                <!-- الحاوية -->
-                                <field name="container_type" readonly="1" optional="show"/>
-                                <field name="containers_needed" readonly="1" optional="show"/>
-                                <field name="max_weight" readonly="1" optional="show"/>
-
-                                <!-- الفراغ -->
-                                <field name="vacancy_ratio" readonly="1" widget="percentage" optional="show"/>
-                                <field name="empty_volume" readonly="1" optional="show"/>
-                                <field name="empty_weight" readonly="1" optional="show"/>
-
-                                <!-- الكراتين -->
-                                <field name="remaining_cartons" readonly="1" optional="show"/>
-                                <field name="complement_cartons" readonly="1" optional="show"/>
-
-                                <!-- التقييم -->
-                                <field name="complement_suitable" readonly="1" optional="show"/>
-                                <field name="utilization_ratio" readonly="1" optional="show"/>
-
-                                <!-- فيلدات إضافية -->
-                                <field name="info" optional="show"/>
-                                <field name="target_vacancy" optional="hide"/>
-                                <field name="remaining_qty" optional="hide"/>
-                                <field name="contract_line_id" optional="hide"/>
-                                <field name="order_id" optional="hide"/>
-
+                                <field name="product_id" readonly="1" force_save="1" />
+                                <field name="carton_qty" />
+                                <field name="carton_weight" />
+                                <field name="length" />
+                                <field name="width" />
+                                <field name="height" />
+                                <field name="carton_volume" readonly="1" optional="show" />
+                                <field name="total_volume" readonly="1" optional="show" />
+                                <field name="total_weight" readonly="1" optional="show" />
+                                <field name="container_type" readonly="1" optional="show" />
+                                <field name="containers_needed" readonly="1" optional="show" />
+                                <field name="max_weight" readonly="1" optional="show" />
+                                <field name="vacancy_ratio" readonly="1" widget="percentage"
+                                    optional="show" />
+                                <field name="empty_volume" readonly="1" optional="show" />
+                                <field name="empty_weight" readonly="1" optional="show" />
+                                <field name="remaining_cartons" readonly="1" optional="show" />
+                                <field name="complement_cartons" readonly="1" optional="show" />
+                                <field name="complement_suitable" readonly="1" optional="show" />
+                                <field name="utilization_ratio" readonly="1" optional="show" />
+                                <field name="info" optional="show" />
+                                <field name="target_vacancy" optional="hide" />
+                                <field name="remaining_qty" optional="hide" />
+                                <field name="contract_line_id" optional="hide" />
+                                <field name="order_id" optional="hide" />
                             </list>
                         </field>
                     </page>
                 </xpath>
 
-                <!-- page sale order lines -->
                 <xpath expr="//field[@name='order_line']/list/field[@name='price_unit']"
-                       position="after">
-                     <field name="lot_ids" widget="many2many_tags" required="1" context="{'default_product_id': product_id}"
-                           options="{'no_quick_create':True,'no_create_edit':True}" domain="[('product_id','=', product_id), ('state', '!=', 'expired'),('has_approval','=',True)]"/>
-                    <field name="last_sale_price" readonly="1" optional="show"/>
-                    <field name="contract_remaining_qty" invisible="1"/>
-                    <field name="posted_on" readonly="1" optional="hide"/>
-                    <field name="bonus_qty" optional="show"/>
-                    <field name="total_qty" optional="show"/>
-                    <field name="contract_id" optional="show"/>
-                    <field name="cost_price" optional="show"/>
-                    <field name="has_skip_prices_validation" column_invisible="1"/>
+                    position="after">
+                    <field name="lot_id"
+                        required="1"
+                        options="{'no_quick_create': True, 'no_create_edit': True}"
+                        domain="[('product_id', '=', product_id)]" />
+                    <field name="last_sale_price" readonly="1" optional="show" />
+                    <field name="contract_remaining_qty" invisible="1" />
+                    <field name="posted_on" readonly="1" optional="hide" />
+                    <field name="bonus_qty" optional="show" />
+                    <field name="total_qty" optional="show" />
+                    <field name="contract_id" optional="show" />
+                    <field name="cost_price" optional="show" />
+                    <field name="has_skip_prices_validation" column_invisible="1" />
                 </xpath>
 
             </field>
