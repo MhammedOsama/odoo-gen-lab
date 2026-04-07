@@ -1,5 +1,5 @@
-from odoo import models, fields, api
-from odoo.exceptions import UserError
+from odoo import models, fields, api, _
+from odoo.exceptions import UserError, ValidationError
 
 
 class ProductReplacement(models.Model):
@@ -39,6 +39,14 @@ class ProductReplacement(models.Model):
     def _compute_remaining(self):
         for rec in self:
             rec.remaining_amount = rec.difference_amount - rec.paid_amount
+
+    def _check_analytic_distribution(self):
+        for rec in self:
+            if not rec.analytic_distribution:
+                raise ValidationError(
+                    _("You must set Analytic Distribution for replacement %s")
+                    % rec.name
+                )
 
     @api.onchange('analytic_account_id')
     def _onchange_analytic_account_id(self):
@@ -168,6 +176,7 @@ class ProductReplacement(models.Model):
     # ───────── CONFIRM ─────────
     def action_confirm(self):
         for rec in self:
+            rec._check_analytic_distribution()
 
             if not rec.line_ids:
                 raise UserError("No lines found")

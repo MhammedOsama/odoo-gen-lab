@@ -30,6 +30,17 @@ class PurchaseOrder(models.Model):
                 order.analytic_account_id = int(analytic_id)
             else:
                 order.analytic_account_id = False
+                
+    def write(self, vals):
+        res = super().write(vals)
+        for order in self:
+            if 'analytic_account_id' in vals:
+                distribution = {
+                    str(order.analytic_account_id.id): 100.0
+                }
+                for line in order.order_line.filtered(lambda l: not l.display_type):
+                    line.analytic_distribution = distribution
+        return res
 
     @api.onchange('analytic_account_id')
     def _onchange_analytic_account_id(self):

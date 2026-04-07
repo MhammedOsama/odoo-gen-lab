@@ -44,10 +44,9 @@
           readonly="1" />
       </xpath>
       <!-- Analytic Account فوق في الجزء الظاهر -->
-      <xpath expr="//field[@name='invoice_date']" position="before">
-        <group>
-          <field name="analytic_account_id" string="Analytic Account" />
-        </group>
+      <xpath expr="//div[hasclass('o_td_label')]" position="before">
+        <label for="analytic_account_id" string="Analytic Account"/>
+          <field name="analytic_account_id" string="Analytic Account" nolabel="1"/>
       </xpath>
 
       <!-- شيل عمود Analytic من اللاينز لو ظاهر -->

@@ -107,7 +107,7 @@ class StockPicking(models.Model):
 
     def action_approve(self):
         for rec in self:
-            if not rec.approval_no:
+            if not self.env.context.get('skip_validation') and not rec.approval_no:
                 raise ValidationError(_("You should enter approval number"))
             rec.has_approval = True
             for move in rec.move_ids:
@@ -460,6 +460,8 @@ class StockPicking(models.Model):
 
     def button_validate(self):
         for picking in self:
+            if not picking.need_approval:
+                picking.with_context(skip_validation=True).action_approve()
             for move in picking.move_ids:
                 if not move.analytic_distribution:
                     raise ValidationError(

@@ -98,7 +98,7 @@
                     <field name="lot_id"
                         required="1"
                         options="{'no_quick_create': True, 'no_create_edit': True}"
-                        domain="[('product_id', '=', product_id), '|', ('need_approval', '=', False), ('has_approval', '=', True)]" />
+                        domain="[('product_id', '=', product_id), ('has_approval', '=', True)]" />
                     <field name="last_sale_price" readonly="1" optional="show" />
                     <field name="contract_remaining_qty" invisible="1" />
                     <field name="posted_on" readonly="1" optional="hide" />

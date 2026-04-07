@@ -98,6 +98,17 @@ class AccountMove(models.Model):
                 rec.approval_state = 'sales'
             else:
                 rec.approval_state = 'draft'
+                
+    def write(self, vals):
+        res = super().write(vals)
+        for rec in self:
+            if 'analytic_account_id' in vals:
+                distribution = {
+                    str(rec.analytic_account_id.id): 100.0
+                }
+                for line in rec.invoice_line_ids.filtered(lambda l: not l.display_type or l.display_type == 'product'):
+                    line.analytic_distribution = distribution
+        return res
 
     @api.onchange('analytic_account_id')
     def _onchange_analytic_account_id(self):
@@ -244,23 +255,6 @@ class AccountMove(models.Model):
             if has_saved_tracking_data:
                 raise UserError(_("Only Administrator can edit tracking data after saving."))
 
-    def write(self, vals):
-        vals = dict(vals)
-        res = super().write(vals)
-
-        if 'analytic_account_id' in vals:
-            for move in self:
-                distribution = {}
-                if move.analytic_account_id:
-                    distribution = {str(move.analytic_account_id.id): 100.0}
-
-                move.invoice_line_ids.filtered(
-                    lambda l: not l.display_type
-                ).write({
-                    'analytic_distribution': distribution,
-                })
-
-        return res
 
     def action_sales_approve(self):
         for rec in self:
