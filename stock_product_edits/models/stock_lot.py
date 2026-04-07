@@ -19,9 +19,9 @@ class StockLot(models.Model):
         for rec in self:
             if not rec.expiration_date:
                 rec.state = 'valid'
-            elif rec.expiration_date < today:
+            elif rec.expiration_date.date() < today:
                 rec.state = 'expired'
-            elif rec.alert_date and rec.alert_date < today:
+            elif rec.alert_date.date() and rec.alert_date.date() < today:
                 rec.state = 'near_expiry'
             else:
                 rec.state = 'valid'
