@@ -32,6 +32,7 @@ class PurchaseOrder(models.Model):
                 order.analytic_account_id = False
                 
     def write(self, vals):
+
         res = super().write(vals)
         for order in self:
             if 'analytic_account_id' in vals:
