@@ -1,29 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
 
-    <!-- =========================
-        CONTRACT FORM VIEW
-    ========================== -->
     <record id="view_contract_management_form" model="ir.ui.view">
         <field name="name">contract.management.form</field>
         <field name="model">contract.management</field>
         <field name="arch" type="xml">
             <form string="Contract">
                 <header>
-
                     <button name="%(contract_management.action_report_contract_management)d"
                         type="action"
                         string="Print"
                         class="btn-primary"
                         invisible="expiry_state == 'draft'" />
 
-                </header>
-                <header>
                     <field name="expiry_state"
                         widget="statusbar"
                         statusbar_visible="draft,running,expiring,expired" />
 
-                    <button type="object" name="action_run" string="Run" class="btn btn-primary"
+                    <button type="object"
+                        name="action_run"
+                        string="Run"
+                        class="btn btn-primary"
                         invisible="expiry_state != 'draft'" />
 
                     <field name="is_locked" invisible="1" />
@@ -31,7 +28,6 @@
 
                 <sheet>
                     <div class="oe_button_box" name="button_box">
-
                         <button type="object"
                             name="action_view_sales"
                             class="oe_stat_button"
@@ -47,7 +43,6 @@
                             invisible="contract_type != 'vendor'">
                             <field name="purchase_count" widget="statinfo" string="Purchases" />
                         </button>
-
                     </div>
 
                     <div class="oe_title">
@@ -58,32 +53,51 @@
 
                         <field name="expiry_state"
                             widget="badge"
+                            readonly="1"
                             decoration-success="expiry_state == 'running'"
                             decoration-warning="expiry_state == 'expiring'"
                             decoration-danger="expiry_state == 'expired'" />
                     </div>
 
-                    <group readonly="is_locked">
+                    <group>
                         <group>
-                            <field name="contract_type" />
-                            <field name="partner_id" />
+                            <field name="contract_type" readonly="is_locked" />
+                            <field name="partner_id" readonly="is_locked" />
                         </group>
 
                         <group>
-                            <field name="contract_expiry_date" />
-                            <field name="before_expiry_in_days" />
+                            <field name="contract_expiry_date" readonly="is_locked" />
+                            <field name="before_expiry_in_days" readonly="is_locked" />
                         </group>
                     </group>
 
                     <notebook>
-                        <page string="Products" readonly="is_locked">
-                            <field name="line_ids" readonly="is_locked">
+                        <!-- Editable page before running -->
+                        <page string="Products" invisible="is_locked">
+                            <field name="line_ids">
                                 <list editable="bottom">
                                     <field name="product_id" />
                                     <field name="quantity" />
                                     <field name="unit_price" />
                                     <field name="discount" />
                                     <field name="bonus_qty" />
+                                    <field name="total_qty" readonly="1" />
+                                    <field name="consumed_quantity" readonly="1" />
+                                    <field name="remaining_quantity" readonly="1" />
+                                    <field name="subtotal" readonly="1" />
+                                </list>
+                            </field>
+                        </page>
+
+                        <!-- Readonly page after running -->
+                        <page string="Products" invisible="not is_locked">
+                            <field name="line_ids" readonly="1">
+                                <list>
+                                    <field name="product_id" readonly="1" />
+                                    <field name="quantity" readonly="1" />
+                                    <field name="unit_price" readonly="1" />
+                                    <field name="discount" readonly="1" />
+                                    <field name="bonus_qty" readonly="1" />
                                     <field name="total_qty" readonly="1" />
                                     <field name="consumed_quantity" readonly="1" />
                                     <field name="remaining_quantity" readonly="1" />
@@ -98,9 +112,6 @@
         </field>
     </record>
 
-    <!-- =========================
-    CONTRACT List VIEW
-========================== -->
     <record id="view_contract_management_list" model="ir.ui.view">
         <field name="name">contract.management.list</field>
         <field name="model">contract.management</field>
@@ -116,9 +127,6 @@
         </field>
     </record>
 
-    <!-- =========================
-    CONTRACT SEARCH VIEW
-========================== -->
     <record id="view_contract_management_search" model="ir.ui.view">
         <field name="name">contract.management.search</field>
         <field name="model">contract.management</field>
@@ -144,18 +152,12 @@
         </field>
     </record>
 
-    <!-- =========================
-    ACTION
-========================== -->
     <record id="action_contract_management" model="ir.actions.act_window">
         <field name="name">Contracts</field>
         <field name="res_model">contract.management</field>
         <field name="view_mode">list,form</field>
     </record>
 
-    <!-- =========================
-    MENU
-========================== -->
     <menuitem id="menu_contract_management_root"
         name="Contract Management"
         sequence="50" />

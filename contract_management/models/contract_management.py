@@ -32,15 +32,17 @@ class ContractManagement(models.Model):
     sale_count = fields.Integer(compute="_compute_counts")
     purchase_count = fields.Integer(compute="_compute_counts")
 
-    # >>> used by XML to make fields readonly when locked
-    is_locked = fields.Boolean(compute="_compute_is_locked", store=False)
+    is_locked = fields.Boolean(compute="_compute_is_locked")
 
     def _compute_is_locked(self):
         for rec in self:
             rec.is_locked = (
-                rec.expiry_state != 'draft'
+                rec.expiry_state == 'running'
                 and not self.env.user.can_edit_contract_after_run
             )
+
+    def _user_can_edit_after_run(self):
+        return bool(self.env.user.can_edit_contract_after_run)
 
     def unlink(self):
         for rec in self:
@@ -48,22 +50,17 @@ class ContractManagement(models.Model):
                 raise ValidationError(_("You can only delete contracts in Draft state."))
         return super().unlink()
 
-    # >>> Lock editing after Draft (except authorized user)
-    def _user_can_edit_after_run(self):
-        return bool(self.env.user.can_edit_contract_after_run)
-
     def write(self, vals):
-        # Allowed keys even when locked (useful for cron/state updates)
         allowed_when_locked = {'expiry_state'}
 
         for rec in self:
-            if rec.expiry_state != 'draft' and not self._user_can_edit_after_run():
+            if rec.expiry_state == 'running' and not rec._user_can_edit_after_run():
                 if set(vals.keys()) - allowed_when_locked:
-                    raise ValidationError(_("This contract is locked after Run. Only authorized users can edit it."))
-
+                    raise ValidationError(
+                        _("This contract is readonly while it is Running. Only authorized users can edit it.")
+                    )
         return super().write(vals)
 
-    # >>> Run now sets state to running (no is_draft anymore)
     def action_run(self):
         for rec in self:
             rec.expiry_state = 'running'
@@ -71,7 +68,7 @@ class ContractManagement(models.Model):
     def _compute_counts(self):
         for rec in self:
             rec.sale_count = self.env['sale.order'].search_count([
-                ('contract_ids', '=', rec.id)
+                ('contract_ids', 'in', rec.id)
             ])
             rec.purchase_count = self.env['purchase.order'].search_count([
                 ('contract_ids', 'in', rec.id)
@@ -83,7 +80,7 @@ class ContractManagement(models.Model):
             'name': 'Sales',
             'res_model': 'sale.order',
             'view_mode': 'list,form',
-            'domain': [('contract_id', '=', self.id)]
+            'domain': [('contract_ids', 'in', self.id)]
         }
 
     def action_view_purchases(self):
@@ -102,12 +99,10 @@ class ContractManagement(models.Model):
                 vals['name'] = self.env['ir.sequence'].next_by_code('contract.management')
         return super().create(vals_list)
 
-    # >>> CHANGED: true computed logic with depends
     @api.depends('contract_expiry_date', 'before_expiry_in_days', 'expiry_state')
     def _compute_expiry_state(self):
         today = fields.Date.today()
         for rec in self:
-            # draft stays draft until Run
             if rec.expiry_state == 'draft':
                 continue
 
@@ -124,7 +119,6 @@ class ContractManagement(models.Model):
 
     def _cron_check_expiry(self):
         contracts = self.search([])
-        # trigger recompute on stored compute field
         contracts._compute_expiry_state()
 
 
@@ -139,21 +133,18 @@ class ContractManagementLine(models.Model):
     )
 
     product_id = fields.Many2one('product.product', required=True)
-
     quantity = fields.Float(required=True, default=1.0)
 
     unit_price = fields.Float(string="Unit Price", default=0.0)
-    discount = fields.Float(string="Discount %", default=0.0) 
+    discount = fields.Float(string="Discount %", default=0.0)
     bonus_qty = fields.Float(string="Bonus Qty", default=0.0)
 
     total_qty = fields.Float(string="Total Qty", compute="_compute_total_qty", store=True)
-
     subtotal = fields.Float(string="Subtotal", compute="_compute_subtotal", store=True)
 
     consumed_quantity = fields.Float(compute="_compute_consumed_quantity", store=True)
     remaining_quantity = fields.Float(compute="_compute_remaining_quantity", store=True)
 
-    # >>> ADDED: Lock editing contract lines after Draft
     def _user_can_edit_after_run(self):
         return bool(self.env.user.can_edit_contract_after_run)
 
@@ -161,20 +152,26 @@ class ContractManagementLine(models.Model):
     def create(self, vals_list):
         for vals in vals_list:
             contract = self.env['contract.management'].browse(vals.get('contract_id'))
-            if contract and contract.expiry_state != 'draft' and not self._user_can_edit_after_run():
-                raise ValidationError(_("You can't add lines after Run unless you have permission."))
+            if contract and contract.expiry_state == 'running' and not self._user_can_edit_after_run():
+                raise ValidationError(
+                    _("You can't add lines while the contract is Running unless you have permission.")
+                )
         return super().create(vals_list)
 
     def write(self, vals):
         for rec in self:
-            if rec.contract_id.expiry_state != 'draft' and not self._user_can_edit_after_run():
-                raise ValidationError(_("You can't modify contract lines after Run unless you have permission."))
+            if rec.contract_id.expiry_state == 'running' and not self._user_can_edit_after_run():
+                raise ValidationError(
+                    _("You can't modify contract lines while the contract is Running unless you have permission.")
+                )
         return super().write(vals)
 
     def unlink(self):
         for rec in self:
-            if rec.contract_id.expiry_state != 'draft' and not self._user_can_edit_after_run():
-                raise ValidationError(_("You can't delete lines after Run unless you have permission."))
+            if rec.contract_id.expiry_state == 'running' and not self._user_can_edit_after_run():
+                raise ValidationError(
+                    _("You can't delete contract lines while the contract is Running unless you have permission.")
+                )
         return super().unlink()
 
     @api.depends('quantity', 'bonus_qty')
@@ -207,7 +204,7 @@ class ContractManagementLine(models.Model):
 
             elif contract.contract_type == 'customer':
                 lines = self.env['sale.order.line'].search([
-                    ('order_id.contract_ids', '=', contract.id),
+                    ('order_id.contract_ids', 'in', contract.id),
                     ('product_id', '=', rec.product_id.id),
                     ('order_id.state', 'in', ['sale', 'done']),
                 ])
