@@ -47,6 +47,9 @@
       <xpath expr="//div[hasclass('o_td_label')]" position="before">
         <label for="analytic_account_id" string="Analytic Account" />
         <field name="analytic_account_id" string="Analytic Account" nolabel="1" />
+      <!-- Product image -->
+        <label for="product_image" string="Image" />
+        <field name="product_image" filename="product_image_filename" nolabel="1" />
       </xpath>
 
       <!-- شيل عمود Analytic من اللاينز لو ظاهر -->
@@ -55,14 +58,7 @@
       <xpath expr="//field[@name='invoice_line_ids']/form//field[@name='analytic_distribution']"
         position="replace" />
 
-      <!-- Product image -->
-      <xpath expr="//group//field[@name='partner_id']" position="after">
-        <label for="product_image" string="Image" />
-        <div>
-          <i class="fa fa-image" style="margin-right:6px;" />
-          <field name="product_image" filename="product_image_filename" nolabel="1" />
-        </div>
-      </xpath>
+
       <!-- Lots / Expiration فقط -->
       <xpath expr="//field[@name='invoice_line_ids']//field[@name='price_unit']" position="after">
         <field name="lot_ids" widget="many2many_tags" optional="show" />

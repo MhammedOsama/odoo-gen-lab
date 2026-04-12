@@ -90,6 +90,13 @@ class AccountMove(models.Model):
         ('accountant', 'Accountant Approved'),
     ], string="Approval State", compute="_compute_approval_state", store=True)
 
+    def action_register_payment(self):
+        for rec in self:
+            if not rec.product_image:
+                raise ValidationError("You must upload an image before proceeding to payment.")
+
+        return super().action_register_payment()
+
     @api.depends('sales_approved', 'accountant_approved')
     def _compute_approval_state(self):
         for rec in self:
