@@ -23,10 +23,20 @@ class SaleOrder(models.Model):
         string='Analytic Account'
     )
 
-    contract_id = fields.Many2one('contract.management', string="Contract")
-    contract_no = fields.Char(string="Contract No")
+    contract_ids = fields.Many2many(
+        'contract.management',
+        'sale_order_contract_rel',
+        'order_id',
+        'contract_id',
+        string="Contracts"
+    )
+    contract_no = fields.Char(string="Contract No", compute="_compute_contract_no")
     logistics_line_ids = fields.One2many('sale.logistics.line', 'order_id', string="Logistics")
-    available_product_ids = fields.Many2many('product.product', compute='_compute_available_product_ids')
+    available_product_ids = fields.Many2many(
+        'product.product',
+        compute='_compute_available_product_ids',
+        string="Available Products"
+    )
     branch_id = fields.Many2one('res.partner', domain="[('parent_id','=', partner_id), ('is_company','=', False)]")
     hospital_id = fields.Many2one('res.partner')
     branch_ref = fields.Char(compute="_compute_branch_ref", inverse="_inverse_branch_ref", store=True)
@@ -37,9 +47,11 @@ class SaleOrder(models.Model):
         res = super().write(vals)
         for order in self:
             if 'analytic_account_id' in vals:
-                distribution = {
-                    str(order.analytic_account_id.id): 100.0
-                }
+                distribution = {}
+                if order.analytic_account_id:
+                    distribution = {
+                        str(order.analytic_account_id.id): 100.0
+                    }
                 for line in order.order_line.filtered(lambda l: not l.display_type):
                     line.analytic_distribution = distribution
         return res
@@ -64,7 +76,7 @@ class SaleOrder(models.Model):
     @api.onchange('hospital_id')
     def _onchange_hospital_id(self):
         self.branch_id = self.hospital_id.parent_id.id
-        self.partner_id = self.branch_id.parent_id.id
+        self.partner_id = self.branch_id.parent_id.id if self.branch_id else False
 
     def _inverse_branch_ref(self):
         pass
@@ -77,28 +89,35 @@ class SaleOrder(models.Model):
             else:
                 rec.branch_ref = False
 
-    @api.depends('contract_id')
+    @api.depends('contract_ids')
+    def _compute_contract_no(self):
+        for rec in self:
+            rec.contract_no = ', '.join(rec.contract_ids.mapped('contract_no'))
+
+    @api.depends('contract_ids', 'contract_ids.line_ids.product_id')
     def _compute_available_product_ids(self):
         for rec in self:
-            rec.available_product_ids = rec.contract_id.line_ids.mapped('product_id')
+            rec.available_product_ids = rec.contract_ids.mapped('line_ids.product_id')
 
-    @api.onchange('contract_id')
-    @api.constrains('contract_id')
-    def _onchange_contract_id(self):
-        if self.contract_id:
+    @api.onchange('contract_ids')
+    def _onchange_contract_ids(self):
+        if self.contract_ids:
             logistics_lines = []
-            self.update({
-                'contract_no': self.contract_id.contract_no,
-            })
+            allowed_products = self.contract_ids.mapped('line_ids.product_id')
 
-            for contract_line in self.contract_id.line_ids:
+            for line in self.order_line.filtered(lambda l: l.product_id and l.product_id not in allowed_products):
+                line.product_id = False
+
+            for contract_line in self.contract_ids.mapped('line_ids'):
                 logistics_lines.append((0, 0, {
                     'product_id': contract_line.product_id.id,
                     'remaining_qty': contract_line.remaining_quantity,
+                    'contract_line_id': contract_line.id,
                 }))
 
             self.logistics_line_ids = [(5, 0, 0)] + logistics_lines
         else:
+            self.order_line.product_id = False
             self.logistics_line_ids = [(5, 0, 0)]
 
     def _create_immediate_payment_activity(self):
@@ -156,20 +175,20 @@ class SaleOrder(models.Model):
                         % line.product_id.display_name
                     )
 
-            if not order.contract_id:
-                contract = self.env['contract.management'].search([
+            if not order.contract_ids:
+                contracts = self.env['contract.management'].search([
                     ('contract_type', '=', 'customer'),
                     ('partner_id', '=', order.partner_id.id),
                     ('expiry_state', '!=', 'expired'),
-                ], limit=1)
-                if contract:
-                    order.contract_id = contract
+                ])
+                if contracts:
+                    order.contract_ids = [(6, 0, contracts.ids)]
 
-            if order.contract_id and order.contract_id.expiry_state == 'expired':
-                raise ValidationError(_("Contract is expired."))
+            if order.contract_ids.filtered(lambda c: c.expiry_state == 'expired'):
+                raise ValidationError(_("One of the selected contracts is expired."))
 
-            if order.contract_id:
-                for line in order.order_line:
+            if order.contract_ids:
+                for line in order.order_line.filtered(lambda l: not l.display_type):
                     line._check_contract_quantity()
 
             order.order_line.write({
@@ -203,8 +222,8 @@ class SaleOrder(models.Model):
         })
 
         for order in self:
-            if order.contract_id:
-                order.contract_id.line_ids._compute_consumed_quantity()
+            if order.contract_ids:
+                order.contract_ids.mapped('line_ids')._compute_consumed_quantity()
 
         self._create_immediate_payment_activity()
 
@@ -241,6 +260,16 @@ class SaleOrder(models.Model):
 class SaleOrderLine(models.Model):
     _inherit = "sale.order.line"
 
+    product_id = fields.Many2one(
+        'product.product',
+        string='Product',
+        domain="[('id', 'in', order_id.available_product_ids)]",
+        required=True,
+        change_default=True,
+        ondelete='restrict',
+        check_company=True,
+    )
+
     analytic_account_id = fields.Many2one(
         'account.analytic.account',
         string='Analytic Account'
@@ -260,7 +289,11 @@ class SaleOrderLine(models.Model):
     posted_on = fields.Datetime(string="Posted On")
     bonus_qty = fields.Float(string="Bonus Qty", default=0.0)
     total_qty = fields.Float(string="Total Qty", compute="_compute_total_qty", store=True)
-    contract_id = fields.Many2one('contract.management', string="Contract")
+    contract_id = fields.Many2one(
+        'contract.management',
+        string="Contract",
+        domain="[('id', 'in', order_id.contract_ids)]"
+    )
     cost_price = fields.Float(string="Cost Price", compute="_compute_cost_price", store=True)
     has_skip_prices_validation = fields.Boolean(compute='_compute_has_skip_prices_validation')
     lot_id = fields.Many2one(
@@ -284,20 +317,21 @@ class SaleOrderLine(models.Model):
             else:
                 line.analytic_distribution = False
 
-    @api.model
-    def create(self, vals):
-        line = super().create(vals)
-        if (
-            line.order_id
-            and line.order_id.analytic_account_id
-            and not line.display_type
-            and not line.analytic_distribution
-        ):
-            line.analytic_account_id = line.order_id.analytic_account_id
-            line.analytic_distribution = {
-                str(line.order_id.analytic_account_id.id): 100.0
-            }
-        return line
+    @api.model_create_multi
+    def create(self, vals_list):
+        lines = super().create(vals_list)
+        for line in lines:
+            if (
+                line.order_id
+                and line.order_id.analytic_account_id
+                and not line.display_type
+                and not line.analytic_distribution
+            ):
+                line.analytic_account_id = line.order_id.analytic_account_id
+                line.analytic_distribution = {
+                    str(line.order_id.analytic_account_id.id): 100.0
+                }
+        return lines
 
     @api.constrains('lot_id')
     def _prepare_logistic_lines(self):
@@ -318,7 +352,7 @@ class SaleOrderLine(models.Model):
             line.logistic_line_ids.unlink()
             line.order_id.logistics_line_ids.unlink()
 
-            if not line.product_id:
+            if not line.product_id or not line.lot_id:
                 continue
 
             purchase_lines = self.env['purchase.logistics.line'].search([
@@ -408,39 +442,41 @@ class SaleOrderLine(models.Model):
 
     def _check_contract_quantity(self):
         for line in self:
-            if not line.order_id.contract_id:
+            if not line.order_id.contract_ids:
                 continue
 
-            contract_line = self.env['contract.management.line'].search([
+            contract_lines = self.env['contract.management.line'].search([
                 ('product_id', '=', line.product_id.id),
-                ('contract_id', '=', line.order_id.contract_id.id),
-            ], limit=1)
+                ('contract_id', 'in', line.order_id.contract_ids.ids),
+            ])
 
-            if not contract_line:
+            if not contract_lines:
                 raise ValidationError(
-                    _("Product '%s' is not listed in the contract. Please use only contracted products.")
+                    _("Product '%s' is not listed in the selected contracts. Please use only contracted products.")
                     % line.product_id.name
                 )
 
-            if line.total_qty > contract_line.remaining_quantity and contract_line.quantity:
+            total_remaining = sum(contract_lines.mapped('remaining_quantity'))
+
+            if line.total_qty > total_remaining:
                 raise ValidationError(
-                    _("You exceeded the contract quantity for product '%s'. Remaining: %s")
-                    % (line.product_id.name, contract_line.remaining_quantity)
+                    _("You exceeded the available quantity in selected contracts for product '%s'. Remaining: %s")
+                    % (line.product_id.name, total_remaining)
                 )
 
     def _compute_contract_remaining_qty(self):
         for line in self:
-            contract = line.order_id.contract_id
-            if not contract:
+            contracts = line.order_id.contract_ids
+            if not contracts:
                 line.contract_remaining_qty = 0.0
                 continue
 
-            contract_line = self.env['contract.management.line'].search([
-                ('contract_id', '=', contract.id),
+            contract_lines = self.env['contract.management.line'].search([
+                ('contract_id', 'in', contracts.ids),
                 ('product_id', '=', line.product_id.id),
-            ], limit=1)
+            ])
 
-            line.contract_remaining_qty = contract_line.remaining_quantity if contract_line else 0.0
+            line.contract_remaining_qty = sum(contract_lines.mapped('remaining_quantity'))
 
     def _prepare_invoice_line(self, **optional_values):
         vals = super()._prepare_invoice_line(**optional_values)

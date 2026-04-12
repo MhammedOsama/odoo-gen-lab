@@ -314,19 +314,20 @@ class AccountMoveLine(models.Model):
         string="Expiration Dates"
     )
 
-    @api.model
-    def create(self, vals):
-        line = super().create(vals)
+    @api.model_create_multi
+    def create(self, vals_list):
+        lines = super().create(vals_list)
 
-        if line.move_id.analytic_account_id and not line.display_type:
-            if not line.analytic_distribution:
-                line.write({
-                    'analytic_distribution': {
-                        str(line.move_id.analytic_account_id.id): 100.0
-                    }
-                })
+        for line in lines:
+            if line.move_id.analytic_account_id and not line.display_type:
+                if not line.analytic_distribution:
+                    line.write({
+                        'analytic_distribution': {
+                            str(line.move_id.analytic_account_id.id): 100.0
+                        }
+                    })
 
-        return line
+        return lines
 
 
     def write(self, vals):

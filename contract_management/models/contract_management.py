@@ -71,7 +71,7 @@ class ContractManagement(models.Model):
     def _compute_counts(self):
         for rec in self:
             rec.sale_count = self.env['sale.order'].search_count([
-                ('contract_id', '=', rec.id)
+                ('contract_ids', '=', rec.id)
             ])
             rec.purchase_count = self.env['purchase.order'].search_count([
                 ('contract_ids', 'in', rec.id)
@@ -207,7 +207,7 @@ class ContractManagementLine(models.Model):
 
             elif contract.contract_type == 'customer':
                 lines = self.env['sale.order.line'].search([
-                    ('order_id.contract_id', '=', contract.id),
+                    ('order_id.contract_ids', '=', contract.id),
                     ('product_id', '=', rec.product_id.id),
                     ('order_id.state', 'in', ['sale', 'done']),
                 ])
