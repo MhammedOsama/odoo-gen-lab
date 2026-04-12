@@ -9,7 +9,8 @@ class AccountMove(models.Model):
         'account.analytic.account',
         string='Analytic Account',
     )
-
+    product_image = fields.Binary(string="Image")
+    product_image_filename = fields.Char(string="Image Filename")
     upload = fields.Boolean()
     upload_date = fields.Date()
     upload_attachment_ids = fields.Many2many(
@@ -308,7 +309,7 @@ class AccountMoveLine(models.Model):
         compute="_compute_lot_data",
         string="Lots"
     )
-    product_image = fields.Binary(string="Product Image")
+    
     expiration_dates = fields.Char(
         compute="_compute_lot_data",
         string="Expiration Dates"

@@ -263,7 +263,7 @@ class SaleOrderLine(models.Model):
     product_id = fields.Many2one(
         'product.product',
         string='Product',
-        domain="[('id', 'in', order_id.available_product_ids)]",
+        # domain="[('id', 'in', order_id.available_product_ids)]",
         required=True,
         change_default=True,
         ondelete='restrict',
