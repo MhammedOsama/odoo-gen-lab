@@ -506,7 +506,24 @@ class StockMove(models.Model):
         string='Analytic Precision',
         default=2,
     )
+    serial_number_display = fields.Char(
+        string="Serial Numbers",
+        compute="_compute_serial_number_display",
+    )
 
+    @api.depends('manual_lot_name', 'manual_expiry_date', 'move_line_ids.lot_id', 'move_line_ids.lot_id.expiration_date')
+    def _compute_serial_number_display(self):
+        for move in self:
+            serials = move.move_line_ids.mapped('lot_id.display_name')
+            if serials:
+                move.serial_number_display = ', '.join(serials)
+            elif move.manual_lot_name:
+                if move.manual_expiry_date:
+                    move.serial_number_display = f"{move.manual_lot_name} - {move.manual_expiry_date}"
+                else:
+                    move.serial_number_display = move.manual_lot_name
+            else:
+                move.serial_number_display = False
     @api.onchange('analytic_account_id')
     def _onchange_analytic_account_id(self):
         for move in self:
