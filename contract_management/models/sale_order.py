@@ -92,8 +92,9 @@ class SaleOrder(models.Model):
     @api.depends('contract_ids')
     def _compute_contract_no(self):
         for rec in self:
-            rec.contract_no = ', '.join(rec.contract_ids.mapped('contract_no'))
-
+            rec.contract_no = ', '.join(
+                [c for c in rec.contract_ids.mapped('contract_no') if c]
+            )
     @api.depends('contract_ids', 'contract_ids.line_ids.product_id')
     def _compute_available_product_ids(self):
         for rec in self:

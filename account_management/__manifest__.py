@@ -10,6 +10,7 @@
         "account",
         "accountant",
         "hr",
+        "sale_management",
     ],
     'data': [
         "security/ir.model.access.csv",

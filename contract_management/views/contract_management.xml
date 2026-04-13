@@ -48,7 +48,7 @@
                     <div class="oe_title">
                         <h1>
                             <field name="name" readonly="1" />
-                            <field name="contract_no" readonly="is_locked" />
+                            <field name="contract_no" readonly="is_locked" required="1"/>
                         </h1>
 
                         <field name="expiry_state"
