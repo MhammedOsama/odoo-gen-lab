@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <data>
+
+    <!-- Quotations list -->
+    <record id="view_quotation_tree_inherit_branch_hospital" model="ir.ui.view">
+      <field name="name">sale.order.list.inherit.branch.hospital.quotation</field>
+      <field name="model">sale.order</field>
+      <field name="inherit_id" ref="sale.view_quotation_tree" />
+      <field name="arch" type="xml">
+        <xpath expr="//field[@name='partner_id']" position="after">
+          <field name="branch_id" optional="show" />
+          <field name="hospital_id" optional="show" />
+          <field name="branch_ref" optional="show" />
+        </xpath>
+      </field>
+    </record>
+
+    <!-- Sales Orders list -->
+    <record id="view_sale_order_tree_inherit_branch_hospital" model="ir.ui.view">
+      <field name="name">sale.order.list.inherit.branch.hospital.sale</field>
+      <field name="model">sale.order</field>
+      <field name="inherit_id" ref="sale.sale_order_view_tree" />
+      <field name="arch" type="xml">
+        <xpath expr="//field[@name='partner_id']" position="after">
+          <field name="branch_id" optional="show" />
+          <field name="hospital_id" optional="show" />
+          <field name="branch_ref" optional="show" />
+        </xpath>
+      </field>
+    </record>
+
+  </data>
+</odoo>

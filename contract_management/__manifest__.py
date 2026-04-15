@@ -21,6 +21,7 @@
         'views/contract_management.xml',
         'views/purchase_order.xml',
         'views/sale_order.xml',
+        'views/sale_order_list_view.xml',
         'views/res_users_view.xml',
         'views/res_partner_category.xml',
         'views/res_partner.xml',
