@@ -75,12 +75,18 @@
               <field name="invoice_number_ref" />
               <field name="fund_name" />
               <field name="mini_permission_number" />
+              <field name="form_date" />
+              <field name="form_open_date" />
+              <field name="form_close_date" />
             </group>
             <group>
               <field name="supply_order_number" />
               <field name="supply_duration" />
               <field name="receipt_date" />
               <field name="supply_order_date" />
+              <field name="related_invoice_id" />
+              <field name="payment_number" />
+              <field name="cvv_number" />
             </group>
           </group>
 
@@ -151,6 +157,26 @@
         </page>
       </xpath>
 
+      <xpath expr="//page[@name='other_info']" position="inside">
+
+        <separator string="بيانات الشحن والتعاقد" colspan="2" />
+
+        <group col="2">
+          <group>
+            <field name="invoice_ref_no" />
+            <field name="shipping_policy_no" />
+            <field name="shipping_company" />
+            <field name="customs_clearance" />
+          </group>
+
+          <group>
+            <field name="due_date_custom" />
+            <field name="contract_type" />
+            <field name="import_approval_no" />
+          </group>
+        </group>
+
+      </xpath>
     </field>
   </record>
 </odoo>

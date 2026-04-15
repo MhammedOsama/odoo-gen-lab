@@ -75,6 +75,28 @@ class AccountMove(models.Model):
     supply_duration = fields.Char(string="مدة التوريد")
     receipt_date = fields.Date(string="تاريخ الاستلام")
     supply_order_date = fields.Date(string="تاريخ أمر التوريد")
+    form_date = fields.Date(string="تاريخ الاستمارة")
+    form_open_date = fields.Date(string="تاريخ فتح الاستمارة")
+    form_close_date = fields.Date(string="تاريخ غلق الاستمارة")
+    related_invoice_id = fields.Many2one(
+        'account.move',
+        string="الفاتورة المرتبطة بالاستمارة",
+        domain="[('move_type', 'in', ('out_invoice', 'in_invoice'))]"
+    )
+    payment_number = fields.Char(string="رقم الدفع")
+    cvv_number = fields.Char(string="رقم CVV")
+
+    invoice_ref_no = fields.Char(string="رقم الفاتورة")
+    shipping_policy_no = fields.Char(string="رقم بوليصة الشحن")
+    shipping_company = fields.Char(string="اسم شركة الشحن")
+    customs_clearance = fields.Char(string="اسم المستخلص الجمركي")
+    due_date_custom = fields.Date(string="تاريخ الاستحقاق")
+    contract_type = fields.Selection([
+        ('direct', 'مباشر'),
+        ('tender', 'مناقصة'),
+        ('other', 'أخرى'),
+    ], string="نوع التعاقد")
+    import_approval_no = fields.Char(string="رقم الموافقة الاستيرادية")
 
     sales_approved = fields.Boolean(string="Sales Approved", copy=False)
     sales_approved_by = fields.Many2one('res.users', string="Sales Approved By", copy=False)
