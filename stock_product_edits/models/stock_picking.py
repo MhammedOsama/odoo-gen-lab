@@ -38,6 +38,7 @@ class StockPicking(models.Model):
         string='Analytic Precision',
         default=2,
     )
+    account_move_created = fields.Boolean()
 
     @api.onchange('analytic_account_id')
     def _onchange_analytic_account_id(self):
@@ -183,6 +184,12 @@ class StockPicking(models.Model):
                         'lot_id': lot.id,
                         'qty_done': qty_to_set,
                     })
+
+    def _is_picking_customer_return(self, picking):
+        return (
+                picking.location_id.usage == 'customer' and
+                picking.location_dest_id.usage == 'internal'
+        )
 
     def _is_customer_return(self):
         self.ensure_one()
@@ -460,6 +467,14 @@ class StockPicking(models.Model):
 
     def button_validate(self):
         for picking in self:
+
+            if picking.account_move_created:
+                continue  # ✅ يمنع التكرار
+
+            if picking.picking_type_id.code == 'incoming' and self._is_picking_customer_return(picking):
+                picking._create_return_account_move()
+            elif picking.picking_type_id.code == 'outgoing':
+                picking._create_delivery_account_move()
             if not picking.need_approval:
                 picking.with_context(skip_validation=True).action_approve()
             for move in picking.move_ids:
@@ -486,9 +501,97 @@ class StockPicking(models.Model):
             done_returns._create_credit_note_for_return()
             done_returns._notify_specific_accountant_inbox()
             done_returns._create_accountant_activity()
-
+        picking.account_move_created = True  # ✅ مهم جداً
         return res
 
+    def _create_return_account_move(self):
+        for picking in self:
+
+            partner = picking.partner_id
+            if not partner:
+                continue
+
+            lines = []
+
+            for move in picking.move_ids:
+                price = move.price_unit
+                amount = price * move.quantity
+
+                receivable = partner.property_account_receivable_id
+                income = (
+                        move.product_id.property_account_income_id
+                        or move.product_id.categ_id.property_account_income_categ_id
+                )
+
+                # تقليل مديونية العميل
+                lines.append((0, 0, {
+                    'account_id': receivable.id,
+                    'partner_id': partner.id,
+                    'credit': amount,
+                    'debit': 0,
+                }))
+
+                # عكس الإيراد
+                lines.append((0, 0, {
+                    'account_id': income.id,
+                    'partner_id': partner.id,
+                    'debit': amount,
+                    'credit': 0,
+                }))
+
+            if lines:
+                move = self.env['account.move'].create({
+                    'move_type': 'entry',
+                    'ref': picking.name,
+                    'partner_id': partner.id,
+                    'line_ids': lines,
+                })
+                move.action_post()
+
+    def _create_delivery_account_move(self):
+        for picking in self:
+            print("2222222222222222222222222")
+
+            partner = picking.partner_id
+            if not partner:
+                continue
+
+            lines = []
+
+            for move in picking.move_ids:
+                price = move.price_unit
+                amount = price * move.quantity
+
+                receivable = partner.property_account_receivable_id
+                income = (
+                        move.product_id.property_account_income_id
+                        or move.product_id.categ_id.property_account_income_categ_id
+                )
+
+                # زيادة مديونية العميل
+                lines.append((0, 0, {
+                    'account_id': receivable.id,
+                    'partner_id': partner.id,
+                    'debit': amount,
+                    'credit': 0,
+                }))
+
+                # تسجيل الإيراد
+                lines.append((0, 0, {
+                    'account_id': income.id,
+                    'partner_id': partner.id,
+                    'credit': amount,
+                    'debit': 0,
+                }))
+
+            if lines:
+                move = self.env['account.move'].create({
+                    'move_type': 'entry',
+                    'ref': picking.name,
+                    'partner_id': partner.id,
+                    'line_ids': lines,
+                })
+                move.action_post()
 
 class StockMove(models.Model):
     _inherit = "stock.move"

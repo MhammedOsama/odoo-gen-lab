@@ -17,6 +17,7 @@ class ProductReplacement(models.Model):
     sale_order_id = fields.Many2one('sale.order', string="Sale Order")
     state = fields.Selection([
         ('draft', 'Draft'),
+        ('waiting_replacement', 'Waiting Replacement'),
         ('done', 'Done')
     ], default='draft')
     paid_amount = fields.Float(string="Paid Amount", default=0.0)
@@ -183,7 +184,10 @@ class ProductReplacement(models.Model):
 
             picking_obj = self.env['stock.picking']
 
-            # 🟢 1. Return OLD products
+            # check if ANY line has new product
+            has_replacement = any(l.new_product_id for l in rec.line_ids)
+
+            # ✅ Create Return Picking (always)
             return_picking = picking_obj.create({
                 'picking_type_id': self.env.ref('stock.picking_type_in').id,
                 'location_id': self.env.ref('stock.stock_location_customers').id,
@@ -194,20 +198,8 @@ class ProductReplacement(models.Model):
                 'company_id': self.env.company.id,
             })
 
-            # 🟢 2. Deliver NEW products
-            delivery_picking = picking_obj.create({
-                'picking_type_id': self.env.ref('stock.picking_type_out').id,
-                'location_id': self.env.ref('stock.stock_location_stock').id,
-                'location_dest_id': self.env.ref('stock.stock_location_customers').id,
-                'origin': rec.name,
-                'partner_id': rec.partner_id.id,
-                'sale_id': rec.sale_order_id.id,
-                'company_id': self.env.company.id,
-            })
-
+            # create return moves
             for line in rec.line_ids:
-
-                # 🔁 Return OLD
                 if line.old_qty > 0:
                     move = self.env['stock.move'].create({
                         'description_picking': line.old_product_id.display_name,
@@ -231,39 +223,122 @@ class ProductReplacement(models.Model):
                         'lot_id': line.old_lot_id.id,
                     })
 
-                # 🚚 Deliver NEW
-                if line.new_product_id and line.new_qty > 0:
-                    move = self.env['stock.move'].create({
-                        'description_picking': line.new_product_id.display_name,
-                        'product_id': line.new_product_id.id,
-                        'product_uom_qty': line.new_qty,
-                        'product_uom': line.new_product_id.uom_id.id,
-                        'picking_id': delivery_picking.id,
-                        'location_id': delivery_picking.location_id.id,
-                        'location_dest_id': delivery_picking.location_dest_id.id,
-                        'company_id': self.env.company.id,
-                    })
+            # 🔥 CASE 1: Replacement موجود
+            if has_replacement:
+                delivery_picking = self._create_delivery_picking(rec)
 
-                    self.env['stock.move.line'].create({
-                        'move_id': move.id,
-                        'picking_id': delivery_picking.id,
-                        'product_id': line.new_product_id.id,
-                        'product_uom_id': line.new_product_id.uom_id.id,
-                        'qty_done': line.new_qty,
-                        'location_id': delivery_picking.location_id.id,
-                        'location_dest_id': delivery_picking.location_dest_id.id,
-                        'lot_id': line.new_lot_id.id,
-                    })
+                rec._create_delivery_moves(delivery_picking)
+                rec._create_account_move()
 
-            # ✅ Confirm & Validate
-            # return_picking.with_context(skip_lot_validation=True).action_confirm()
-            # return_picking.with_context(skip_lot_validation=True).button_validate()
-            #
-            # delivery_picking.with_context(skip_lot_validation=True).action_confirm()
-            # delivery_picking.with_context(skip_lot_validation=True).button_validate()
-            rec._create_account_move()
+                rec.state = 'done'
+
+            # 🔥 CASE 2: Return فقط + Credit
+            else:
+                rec._create_account_move()  # تعمل رصيد للعميل
+                rec.state = 'waiting_replacement'
+
+    def _create_delivery_picking(self, rec):
+        return self.env['stock.picking'].create({
+            'picking_type_id': self.env.ref('stock.picking_type_out').id,
+            'location_id': self.env.ref('stock.stock_location_stock').id,
+            'location_dest_id': self.env.ref('stock.stock_location_customers').id,
+            'origin': rec.name,
+            'partner_id': rec.partner_id.id,
+            'sale_id': rec.sale_order_id.id,
+            'company_id': self.env.company.id,
+        })
+
+    def _create_delivery_moves(self, picking):
+        for line in self.line_ids:
+            if line.new_product_id and line.new_qty > 0:
+                move = self.env['stock.move'].create({
+                    'description_picking': line.new_product_id.display_name,
+                    'product_id': line.new_product_id.id,
+                    'product_uom_qty': line.new_qty,
+                    'product_uom': line.new_product_id.uom_id.id,
+                    'picking_id': picking.id,
+                    'location_id': picking.location_id.id,
+                    'location_dest_id': picking.location_dest_id.id,
+                    'company_id': self.env.company.id,
+                })
+
+                self.env['stock.move.line'].create({
+                    'move_id': move.id,
+                    'picking_id': picking.id,
+                    'product_id': line.new_product_id.id,
+                    'product_uom_id': line.new_product_id.uom_id.id,
+                    'qty_done': line.new_qty,
+                    'location_id': picking.location_id.id,
+                    'location_dest_id': picking.location_dest_id.id,
+                    'lot_id': line.new_lot_id.id,
+                })
+
+    def action_complete_replacement(self):
+        for rec in self:
+
+            if not any(l.new_product_id for l in rec.line_ids):
+                raise UserError("Please add replacement products first")
+
+            delivery_picking = self._create_delivery_picking(rec)
+
+            rec._create_delivery_moves(delivery_picking)
+
+            rec._create_credit_note()  # تخصم من رصيد العميل
 
             rec.state = 'done'
+
+    def _create_credit_note(self):
+        AccountMove = self.env['account.move']
+
+        for rec in self:
+            partner = rec.partner_id
+            if not rec.partner_id:
+                raise UserError("Customer is required to create credit note")
+
+            lines = []
+
+            for line in rec.line_ids:
+                if line.old_product_id and line.old_qty > 0:
+
+                    receivable_account = partner.property_account_receivable_id
+
+                    # 🧠 حساب فرق الاستبدال (اعمله في chart of accounts)
+                    replacement_account = self.env['account.account'].search([
+                        ('name', '=', 'Replacement Differences')
+                    ], limit=1)
+
+                    if not replacement_account:
+                        raise UserError("Please create account: Replacement Differences")
+
+                    amount = abs(rec.difference_amount)
+
+                    lines = [
+                        (0, 0, {
+                            'account_id': receivable_account.id,
+                            'partner_id': partner.id,
+                            'debit': amount,
+                            'credit': 0.0,
+                        }),
+                        (0, 0, {
+                            'account_id': replacement_account.id,
+                            'partner_id': partner.id,
+                            'credit': amount,
+                            'debit': 0.0,
+                        }),
+                    ]
+
+            if not lines:
+                return
+
+            move = AccountMove.create({
+                'move_type': 'entry',  # ✅ Credit Note
+                'partner_id': rec.partner_id.id,
+                'invoice_date': fields.Date.today(),
+                'ref': rec.name,
+                'line_ids': lines,
+            })
+
+            move.action_post()
 
     @api.model
     def create(self, vals):
@@ -271,35 +346,6 @@ class ProductReplacement(models.Model):
             if v.get('name', 'New') == 'New':
                 v['name'] = self.env['ir.sequence'].next_by_code('product.replacement')
         return super().create(vals)
-        if isinstance(vals, dict):
-            if vals.get('name', 'New') == 'New':
-                vals['name'] = self.env['ir.sequence'].next_by_code('product.replacement')
-
-            if vals.get('analytic_account_id') and not vals.get('analytic_distribution'):
-                vals['analytic_distribution'] = {
-                    str(vals['analytic_account_id']): 100.0
-                }
-
-        elif isinstance(vals, list):
-            for v in vals:
-                if v.get('name', 'New') == 'New':
-                    v['name'] = self.env['ir.sequence'].next_by_code('product.replacement')
-
-                if v.get('analytic_account_id') and not v.get('analytic_distribution'):
-                    v['analytic_distribution'] = {
-                        str(v['analytic_account_id']): 100.0
-                    }
-
-        records = super().create(vals)
-
-        for rec in records:
-            if rec.line_ids:
-                rec.line_ids.write({
-                    'analytic_account_id': rec.analytic_account_id.id or False,
-                    'analytic_distribution': rec.analytic_distribution or {},
-                })
-
-        return records
 
     def write(self, vals):
         if 'analytic_account_id' in vals:

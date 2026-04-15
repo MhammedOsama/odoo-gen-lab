@@ -217,6 +217,10 @@ class SaleOrder(models.Model):
                         'location_dest_id': move.location_dest_id.id,
                         'lot_id': sol.lot_id.id,
                     })
+                    for line in order.order_line:
+                        move.write({
+                            'price_unit': line.price_unit
+                        })
 
         self.picking_ids.write({
             'state': 'draft'

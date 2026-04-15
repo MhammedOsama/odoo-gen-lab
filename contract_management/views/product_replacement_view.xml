@@ -9,7 +9,12 @@
                         type="object"
                         string="Confirm"
                         class="btn-primary"
-                        invisible="state == 'done'" />
+                        invisible="state != 'draft'" />
+                    <button name="action_complete_replacement"
+                        type="object"
+                        string="Complete Replacement"
+                        class="btn-primary"
+                        invisible="state != 'waiting_replacement'" />
                     <field name="state" widget="statusbar" />
                 </header>
 
