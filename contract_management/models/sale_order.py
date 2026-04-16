@@ -43,6 +43,11 @@ class SaleOrder(models.Model):
     replacement_ids = fields.One2many('product.replacement', 'sale_order_id')
     replacement_count = fields.Integer(compute='_compute_replacement_count')
 
+    delivery_rep_id = fields.Many2one(
+    'hr.employee',
+    string='Delivery Representative'
+    )
+
     def write(self, vals):
         res = super().write(vals)
         for order in self:

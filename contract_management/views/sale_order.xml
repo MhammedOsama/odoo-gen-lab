@@ -46,6 +46,7 @@
                         options="{'no_create': True}"
                         readonly="state in ('sale','cancel')" />
                     <field name="branch_ref" readonly="1" />
+                    <field name="delivery_rep_id" readonly="state in ('sale','cancel')" />
                 </xpath>
                 <xpath expr="//field[@name='branch_ref']" position="after">
                     <field name="user_id" readonly="state in ('sale','cancel')" />

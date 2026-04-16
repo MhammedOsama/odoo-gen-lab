@@ -105,7 +105,10 @@ class AccountMove(models.Model):
     accountant_approved = fields.Boolean(string="Accountant Approved", copy=False)
     accountant_approved_by = fields.Many2one('res.users', string="Accountant Approved By", copy=False)
     accountant_approved_date = fields.Datetime(string="Accountant Approved Date", copy=False)
-
+    bill_collection_id = fields.Many2one(
+    'hr.employee',
+    string='Bill collection',
+    )
     approval_state = fields.Selection([
         ('draft', 'Draft'),
         ('sales', 'Sales Approved'),

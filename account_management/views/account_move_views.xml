@@ -47,7 +47,8 @@
       <xpath expr="//div[hasclass('o_td_label')]" position="before">
         <label for="analytic_account_id" string="Analytic Account" />
         <field name="analytic_account_id" string="Analytic Account" nolabel="1" />
-      <!-- Product image -->
+        <field name="bill_collection_id" readonly="state in ('sale','cancel')" />
+        <!-- Product image -->
         <label for="product_image" string="Image" />
         <field name="product_image" filename="product_image_filename" nolabel="1" />
       </xpath>
