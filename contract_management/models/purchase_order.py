@@ -105,9 +105,16 @@ class PurchaseOrder(models.Model):
                     % ', '.join(expired.mapped('contract_no'))
                 )
 
-            if not order.contract_ids:
-                continue
-            if order.partner_id.category_type == 'external_vendor':
+            is_external_vendor = order.partner_id.category_id.filtered(
+                lambda tag: tag.category_type == 'external_vendor'
+            )
+
+            if is_external_vendor and not order.contract_ids:
+                raise ValidationError(
+                    _("You can't confirm purchase order without selecting a contract for an external vendor.")
+                )
+
+            if is_external_vendor:
                 for line in order.order_line:
                     if not line.lot_ids:
                         raise ValidationError(
