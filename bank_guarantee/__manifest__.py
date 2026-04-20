@@ -17,6 +17,7 @@
         "security/ir.model.access.csv",
         "data/sequence.xml",
         'views/bank_guarantee_views.xml',
+        'views/res_config_settings.xml',
     ],
     'installable': True,
     'application': True,

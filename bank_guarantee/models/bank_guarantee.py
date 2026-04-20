@@ -1,3 +1,5 @@
+from orca.scripts import default
+
 from odoo import models, fields, api, _
 from odoo.exceptions import ValidationError
 
@@ -6,6 +8,19 @@ class BankGuarantee(models.Model):
     _name = 'bank.guarantee'
     _description = 'Bank Guarantee'
     _inherit = ['mail.thread', 'mail.activity.mixin']
+
+    # لو الميثود دي او اللي تحتها نزلوا تحت هيضرب ايرور
+    def _default_guarantee_account(self):
+        param = self.env['ir.config_parameter'].sudo().get_param(
+            'bank_guarantee.guarantee_account_id'
+        )
+        return int(param) if param else False
+
+    def _default_coverage_account(self):
+        param = self.env['ir.config_parameter'].sudo().get_param(
+            'bank_guarantee.guarantee_coverage_account_id'
+        )
+        return int(param) if param else False
 
     ref = fields.Char(default="New", readonly=True, copy=False)
     parent_id = fields.Many2one('bank.guarantee', string="Original Guarantee")
@@ -30,9 +45,9 @@ class BankGuarantee(models.Model):
     is_reversal = fields.Boolean(string="الرد", tracking=True)
 
     # حسابات محاسبية
-    coverage_account_id = fields.Many2one('account.account', string="حساب تغطية خطاب الضمان", required=True)
+    coverage_account_id = fields.Many2one('account.account', string="حساب تغطية خطاب الضمان", required=True, default=_default_coverage_account)
     bank_account_id = fields.Many2one('account.account', string="حساب البنك", required=True)
-    guarantee_account_id = fields.Many2one('account.account', string="حساب خطاب الضمان", required=True)
+    guarantee_account_id = fields.Many2one('account.account', string="حساب خطاب الضمان", required=True, default=_default_guarantee_account)
 
     journal_id = fields.Many2one('account.journal', string="اليومية", required=True)
 
