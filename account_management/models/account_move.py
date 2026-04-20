@@ -198,6 +198,8 @@ class AccountMove(models.Model):
             'view_mode': 'form',
         }
 
+
+
     def action_register_payment(self):
         for rec in self:
             if not rec.product_image:

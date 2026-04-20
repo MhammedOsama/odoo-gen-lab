@@ -11,6 +11,7 @@
         'sale_management',
         'purchase',
         'stock',
+        'account',
     ],
     'data': [
         'security/ir.model.access.csv',
@@ -27,6 +28,7 @@
         'views/res_partner.xml',
         'views/stock_picking.xml',
         'views/product_replacement_view.xml',
+        'views/electronic_number_views.xml',
         'data/sequence.xml',
         'data/cron.xml',
     ],

@@ -39,6 +39,9 @@ class PurchaseOrder(models.Model):
     import_approval_no = fields.Char(string="رقم الموافقة الاستيرادية")
     nafeza_no = fields.Char(string="رقم النافذة")
 
+    
+
+
     @api.onchange('order_line', 'order_line.product_id', 'order_line.lot_ids')
     def _onchange_order_line_logistics(self):
         self._rebuild_logistics_lines()

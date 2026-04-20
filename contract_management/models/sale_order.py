@@ -47,6 +47,7 @@ class SaleOrder(models.Model):
     'hr.employee',
     string='Delivery Representative'
     )
+    
 
     def write(self, vals):
         res = super().write(vals)

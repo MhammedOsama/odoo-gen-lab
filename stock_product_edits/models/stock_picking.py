@@ -39,7 +39,9 @@ class StockPicking(models.Model):
         default=2,
     )
     account_move_created = fields.Boolean()
-
+    
+    
+    
     @api.onchange('analytic_account_id')
     def _onchange_analytic_account_id(self):
         for picking in self:
