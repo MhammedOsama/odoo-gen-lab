@@ -114,6 +114,89 @@ class AccountMove(models.Model):
         ('sales', 'Sales Approved'),
         ('accountant', 'Accountant Approved'),
     ], string="Approval State", compute="_compute_approval_state", store=True)
+    collected_invoice_ids = fields.Many2many(
+        'account.move',
+        'account_move_collect_rel',  # relation table
+        'new_invoice_id',
+        'old_invoice_id',
+        string="Collected Invoices"
+    )
+    merged_into_invoice_id = fields.Many2one(
+        'account.move',
+        string="Merged Into"
+    )
+    branch_id = fields.Many2one('res.partner')
+    hospital_id = fields.Many2one('res.partner')
+
+    def action_collect_invoices(self):
+        if not self:
+            raise UserError(_("No invoices selected"))
+
+        # ✅ validations
+        partners = self.mapped('partner_id')
+        if len(partners) > 1:
+            raise UserError(_("All invoices must have the same customer"))
+
+        currencies = self.mapped('currency_id')
+        if len(currencies) > 1:
+            raise UserError(_("All invoices must have the same currency"))
+
+        states = self.mapped('state')
+        if 'draft' in states:
+            raise UserError(_("Please post all invoices first"))
+
+        move_types = self.mapped('move_type')
+        if any(mt != 'out_invoice' for mt in move_types):
+            raise UserError(_("Only customer invoices are allowed"))
+
+        partner = partners[0]
+
+        # ✅ create new invoice
+        new_invoice = self.env['account.move'].create({
+            'move_type': 'out_invoice',
+            'partner_id': partner.id,
+            'invoice_date': fields.Date.today(),
+            'currency_id': currencies[0].id,
+        })
+
+        lines = []
+
+        # ✅ collect all lines
+        for inv in self:
+            for line in inv.invoice_line_ids:
+                lines.append((0, 0, {
+                    'product_id': line.product_id.id,
+                    'name': line.name,
+                    'quantity': line.quantity,
+                    'price_unit': line.price_unit,
+                    'account_id': line.account_id.id,
+                    'tax_ids': [(6, 0, line.tax_ids.ids)],
+                    'analytic_distribution': line.analytic_distribution,
+                }))
+
+        # ✅ write lines
+        new_invoice.write({
+            'invoice_line_ids': lines
+        })
+        new_invoice.collected_invoice_ids = [(6, 0, self.ids)]
+
+        # ✅ post new invoice
+        new_invoice.with_context(skip_accountant_approval=True).action_post()
+        # # ✅ cancel old invoices
+        for inv in self:
+            inv.merged_into_invoice_id = new_invoice.id
+            if inv.state == 'posted':
+                inv.button_draft()
+            inv.button_cancel()
+
+        # ✅ return action to open new invoice
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Merged Invoice'),
+            'res_model': 'account.move',
+            'res_id': new_invoice.id,
+            'view_mode': 'form',
+        }
 
     def action_register_payment(self):
         for rec in self:
@@ -326,6 +409,9 @@ class AccountMove(models.Model):
             })
 
     def action_post(self):
+        if self.env.context.get('skip_accountant_approval'):
+            return super().action_post()
+
         for rec in self:
             if rec.move_type != 'entry':
                 if not rec.accountant_approved:

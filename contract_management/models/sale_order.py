@@ -266,6 +266,16 @@ class SaleOrder(models.Model):
             }
         }
 
+    def _prepare_invoice(self):
+        vals = super()._prepare_invoice()
+
+        vals.update({
+            'branch_id': self.branch_id.id,
+            'hospital_id': self.hospital_id.id,
+        })
+
+        return vals
+
 
 class SaleOrderLine(models.Model):
     _inherit = "sale.order.line"
@@ -316,6 +326,7 @@ class SaleOrderLine(models.Model):
         'sale_line_id',
         string="Logistics"
     )
+    total_quantity = fields.Float('Total Quantity')
 
     @api.onchange('analytic_account_id')
     def _onchange_analytic_account_id(self):

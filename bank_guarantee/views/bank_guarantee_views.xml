@@ -79,6 +79,7 @@
                             <group>
                                 <field name="amount" string="مبلغ خطاب الضمان"/>
                                 <field name="coverage_amount" string="التغطية بخطاب الضمان"/>
+                                <field name="percentage_amount" string="التغطية بالنسبة المئوية"/>
                                 <field name="coverage_in_words" string="كتابة"/>
                             </group>
                             <group>

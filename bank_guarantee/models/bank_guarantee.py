@@ -21,6 +21,7 @@ class BankGuarantee(models.Model):
 
     amount = fields.Monetary(string="مبلغ خطاب الضمان", currency_field='currency_id')
     coverage_amount = fields.Monetary(string="التغطية بخطاب الضمان", currency_field='currency_id')
+    percentage_amount = fields.Float(string="التغطية بالنسبة المئوية", compute='_compute_percentage_amount', digits=(3,2))
     coverage_in_words = fields.Char(string="كتابة")
     bank_account_code = fields.Char(string="حساب البنك الخاص بالكود")
     currency_id = fields.Many2one('res.currency', default=lambda self: self.env.company.currency_id)
@@ -56,6 +57,13 @@ class BankGuarantee(models.Model):
     child_count = fields.Integer(
         compute='_compute_child_count'
     )
+
+    @api.depends('amount','coverage_amount')
+    def _compute_percentage_amount(self):
+        for rec in self:
+            rec.percentage_amount = 0
+            if rec.coverage_amount and rec.amount:
+                rec.percentage_amount = 100 * rec.coverage_amount / rec.amount
 
     @api.model
     def create(self, vals):

@@ -51,7 +51,14 @@
         <!-- Product image -->
         <label for="product_image" string="Image" />
         <field name="product_image" filename="product_image_filename" nolabel="1" />
+        <field name="collected_invoice_ids" string="Collected Invoices" widget="many2many_tags"/>
+        <field name="merged_into_invoice_id" string="Merged Into Invoice" />
       </xpath>
+
+        <xpath expr="//field[@name='partner_id']" position="after">
+            <field name="branch_id"/>
+            <field name="hospital_id"/>
+        </xpath>
 
       <!-- شيل عمود Analytic من اللاينز لو ظاهر -->
       <xpath expr="//field[@name='invoice_line_ids']/list//field[@name='analytic_distribution']"

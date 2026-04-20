@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+
+        <record id="action_collect_invoices_server" model="ir.actions.server">
+            <field name="name">Collect &amp; Merge Invoices</field>
+
+            <!-- الموديل -->
+            <field name="model_id" ref="account.model_account_move"/>
+
+            <!-- يظهر في الأكشن -->
+            <field name="binding_model_id" ref="account.model_account_move"/>
+            <field name="binding_view_types">list</field>
+
+            <!-- نوع الأكشن -->
+            <field name="state">code</field>
+
+            <!-- الكود -->
+            <field name="code">
+                records.action_collect_invoices()
+            </field>
+
+        </record>
+
+    </data>
+</odoo>
