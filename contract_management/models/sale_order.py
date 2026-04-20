@@ -104,7 +104,10 @@ class SaleOrder(models.Model):
     @api.depends('contract_ids', 'contract_ids.line_ids.product_id')
     def _compute_available_product_ids(self):
         for rec in self:
-            rec.available_product_ids = rec.contract_ids.mapped('line_ids.product_id')
+            if rec.contract_ids:
+                rec.available_product_ids = rec.contract_ids.mapped('line_ids.product_id')
+            else:
+                rec.available_product_ids = self.env['product.product'].search([])
 
     @api.onchange('contract_ids')
     def _onchange_contract_ids(self):
