@@ -1,4 +1,4 @@
-from odoo import models, fields
+from odoo import models, fields, api
 
 
 class StockMove(models.Model):
@@ -7,8 +7,6 @@ class StockMove(models.Model):
     note = fields.Text(string="Note")
     manual_lot_name = fields.Char(string="Lot")
     manual_expiry_date = fields.Date(string="Expiry Date")
-    
-
 
 
 class StockMoveLine(models.Model):
@@ -34,3 +32,14 @@ class StockMoveLine(models.Model):
                 })
 
         return super()._action_done()
+
+    @api.model
+    def create(self, vals_list):
+        records = super().create(vals_list)
+
+        for rec in records:
+            move = rec.move_id
+            if move.sale_line_id and move.sale_line_id.qty_to_delivery:
+                rec.qty_done = move.sale_line_id.qty_to_delivery
+
+        return records

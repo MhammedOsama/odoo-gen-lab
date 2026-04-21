@@ -127,6 +127,7 @@ class AccountMove(models.Model):
     )
     branch_id = fields.Many2one('res.partner')
     hospital_id = fields.Many2one('res.partner')
+    is_merged_invoice = fields.Boolean("Merged Invoice")
 
     def action_collect_invoices(self):
         if not self:
@@ -151,17 +152,14 @@ class AccountMove(models.Model):
 
         partner = partners[0]
 
-        # ✅ create new invoice
+        # ✅ create new (merged) invoice - DRAFT فقط
         new_invoice = self.env['account.move'].create({
             'move_type': 'out_invoice',
             'partner_id': partner.id,
             'invoice_date': fields.Date.today(),
             'currency_id': currencies[0].id,
         })
-
         lines = []
-
-        # ✅ collect all lines
         for inv in self:
             for line in inv.invoice_line_ids:
                 lines.append((0, 0, {
@@ -173,23 +171,13 @@ class AccountMove(models.Model):
                     'tax_ids': [(6, 0, line.tax_ids.ids)],
                     'analytic_distribution': line.analytic_distribution,
                 }))
-
-        # ✅ write lines
         new_invoice.write({
             'invoice_line_ids': lines
         })
+        new_invoice.is_merged_invoice = True
         new_invoice.collected_invoice_ids = [(6, 0, self.ids)]
-
-        # ✅ post new invoice
-        new_invoice.with_context(skip_accountant_approval=True).action_post()
-        # # ✅ cancel old invoices
         for inv in self:
             inv.merged_into_invoice_id = new_invoice.id
-            if inv.state == 'posted':
-                inv.button_draft()
-            inv.button_cancel()
-
-        # ✅ return action to open new invoice
         return {
             'type': 'ir.actions.act_window',
             'name': _('Merged Invoice'),
@@ -197,7 +185,6 @@ class AccountMove(models.Model):
             'res_id': new_invoice.id,
             'view_mode': 'form',
         }
-
 
 
     def action_register_payment(self):
@@ -415,11 +402,12 @@ class AccountMove(models.Model):
             return super().action_post()
 
         for rec in self:
+            if rec.is_merged_invoice:
+                raise UserError("You cannot post a merged invoice.")
             if rec.move_type != 'entry':
                 if not rec.accountant_approved:
                     raise UserError(_("Accountant approval is required before confirming/posting the invoice."))
         return super().action_post()
-
 
 class AccountMoveLine(models.Model):
     _inherit = "account.move.line"

@@ -330,7 +330,10 @@ class SaleOrderLine(models.Model):
         'sale_line_id',
         string="Logistics"
     )
-    total_quantity = fields.Float('Total Quantity')
+    qty_to_delivery = fields.Float(
+        string="Quantity To Deliver",
+        default=0.0
+    )
 
     @api.onchange('analytic_account_id')
     def _onchange_analytic_account_id(self):
