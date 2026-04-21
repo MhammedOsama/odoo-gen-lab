@@ -6,4 +6,9 @@ import re
 class ResPartnerCategory(models.Model):
     _inherit = "res.partner.category"
 
-    category_type = fields.Selection([('internal_vendor', 'مورد محلي'), ('external_vendor', 'مورد خارجي'), ('other', 'أخرى')], default='other', required=1)
+    category_type = fields.Selection([
+        ('internal_vendor', 'مورد محلي'),
+        ('external_vendor', 'مورد خارجي'),
+        ('army_customer', 'عميل الجيش'),
+        ('other', 'أخرى')
+    ], default='other', required=True)

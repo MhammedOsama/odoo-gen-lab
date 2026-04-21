@@ -466,19 +466,24 @@ class StockPicking(models.Model):
                 message_type='comment',
                 subtype_xmlid='mail.mt_comment',
             )
+    def _is_army_customer(self):
+        self.ensure_one()
+        return 'army_customer' in self.partner_id.category_id.mapped('category_type')
 
     def button_validate(self):
         for picking in self:
 
             if picking.account_move_created:
-                continue  # ✅ يمنع التكرار
+                continue
 
             if picking.picking_type_id.code == 'incoming' and self._is_picking_customer_return(picking):
                 picking._create_return_account_move()
-            elif picking.picking_type_id.code == 'outgoing':
+            elif picking.picking_type_id.code == 'outgoing' and picking._is_army_customer():
                 picking._create_delivery_account_move()
+
             if not picking.need_approval:
                 picking.with_context(skip_validation=True).action_approve()
+
             for move in picking.move_ids:
                 if not move.analytic_distribution:
                     raise ValidationError(
@@ -503,7 +508,8 @@ class StockPicking(models.Model):
             done_returns._create_credit_note_for_return()
             done_returns._notify_specific_accountant_inbox()
             done_returns._create_accountant_activity()
-        picking.account_move_created = True  # ✅ مهم جداً
+
+        picking.account_move_created = True
         return res
 
     def _create_return_account_move(self):
