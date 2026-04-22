@@ -8,6 +8,15 @@
             <field name="inherit_id" ref="stock.view_picking_form" />
             <field name="arch" type="xml">
 
+                <xpath expr="//div[@name='button_box']" position="inside">
+                    <button name="action_view_journal_entries"
+                            type="object"
+                            class="oe_stat_button"
+                            icon="fa-book">
+                        <field name="journal_entry_count" widget="statinfo" string="القيود المحاسبية"/>
+                    </button>
+                </xpath>
+
                 <xpath expr="//field[@name='picking_type_id']" position="after">
                     <field name="user_id" position="move" />
                     <field name="analytic_account_id" />
@@ -17,16 +26,14 @@
                     <field name="approval_no" invisible="not need_approval" />
                 </xpath>
 
-                <xpath expr="//field[@name='move_ids']/list/field[@name='product_id']"
-                    position="after">
+                <xpath expr="//field[@name='move_ids']/list/field[@name='product_id']" position="after">
                     <field name="note" readonly="parent.state == 'done'" />
                     <field name="manual_lot_name" string="Lot" readonly="parent.state == 'done'" />
                     <field name="serial_number_display" string="Serial Numbers" readonly="1" />
                     <field name="manual_expiry_date" readonly="parent.state == 'done'" />
                 </xpath>
 
-                <xpath expr="//field[@name='move_ids']/list/field[@name='product_id']"
-                    position="attributes">
+                <xpath expr="//field[@name='move_ids']/list/field[@name='product_id']" position="attributes">
                     <attribute name="readonly">parent.state == 'done'</attribute>
                 </xpath>
 
@@ -36,11 +43,10 @@
 
                 <xpath expr="//button[@name='action_cancel']" position="after">
                     <button name="action_approve"
-                        type="object"
-                        string="Approve"
-                        class="btn-primary"
-                        invisible="not need_approval or has_approval"
-                    />
+                            type="object"
+                            string="Approve"
+                            class="btn-primary"
+                            invisible="not need_approval or has_approval"/>
                 </xpath>
 
             </field>

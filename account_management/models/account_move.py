@@ -129,6 +129,8 @@ class AccountMove(models.Model):
     hospital_id = fields.Many2one('res.partner')
     is_merged_invoice = fields.Boolean("Merged Invoice")
 
+
+
     def action_collect_invoices(self):
         if not self:
             raise UserError(_("No invoices selected"))

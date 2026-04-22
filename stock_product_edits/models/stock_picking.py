@@ -2,6 +2,17 @@ from odoo import models, _, fields, api
 from odoo.exceptions import ValidationError
 
 
+class AccountMove(models.Model):
+    _inherit = "account.move"
+
+    stock_picking_id = fields.Many2one(
+        'stock.picking',
+        string='Stock Picking',
+        readonly=True,
+        copy=False,
+    )
+
+
 class StockPicking(models.Model):
     _inherit = "stock.picking"
 
@@ -22,9 +33,6 @@ class StockPicking(models.Model):
     has_approval = fields.Boolean()
     approval_no = fields.Char()
 
-    # =========================
-    # Analytic Fields
-    # =========================
     analytic_account_id = fields.Many2one(
         'account.analytic.account',
         string='Analytic Account',
@@ -39,9 +47,67 @@ class StockPicking(models.Model):
         default=2,
     )
     account_move_created = fields.Boolean(default=False, copy=False)
-    
-    
-    
+
+    journal_entry_ids = fields.One2many(
+        'account.move',
+        'stock_picking_id',
+        string='Journal Entries',
+        readonly=True,
+    )
+    journal_entry_count = fields.Integer(
+        string='Journal Entries Count',
+        compute='_compute_journal_entry_count',
+    )
+
+    @api.depends('journal_entry_ids', 'origin')
+    def _compute_journal_entry_count(self):
+        for rec in self:
+            moves = rec.journal_entry_ids
+
+            if rec.origin and 'Return of ' in rec.origin:
+                original_name = rec.origin.replace('Return of ', '', 1).strip()
+                original_picking = self.env['stock.picking'].search([
+                    ('name', '=', original_name)
+                ], limit=1)
+
+                if original_picking:
+                    moves |= original_picking.journal_entry_ids
+
+            rec.journal_entry_count = len(moves)
+
+    def action_view_journal_entries(self):
+        self.ensure_one()
+
+        moves = self.journal_entry_ids
+
+        if self.origin and 'Return of ' in self.origin:
+            original_name = self.origin.replace('Return of ', '', 1).strip()
+            original_picking = self.env['stock.picking'].search([
+                ('name', '=', original_name)
+            ], limit=1)
+
+            if original_picking:
+                moves |= original_picking.journal_entry_ids
+
+        moves = moves.sorted('id')
+        action = self.env.ref('account.action_move_journal_line').read()[0]
+
+        if not moves:
+            return False
+
+        if len(moves) == 1:
+            action['views'] = [(self.env.ref('account.view_move_form').id, 'form')]
+            action['res_id'] = moves.id
+            action['domain'] = []
+        else:
+            action['domain'] = [('id', 'in', moves.ids)]
+            action['views'] = [
+                (self.env.ref('account.view_move_tree').id, 'list'),
+                (self.env.ref('account.view_move_form').id, 'form'),
+            ]
+
+        return action
+
     @api.onchange('analytic_account_id')
     def _onchange_analytic_account_id(self):
         for picking in self:
@@ -128,13 +194,13 @@ class StockPicking(models.Model):
 
     def _get_or_create_manual_lot(self, move):
         self.ensure_one()
-        StockLot = self.env['stock.lot']
+        stock_lot = self.env['stock.lot']
 
         lot_name = (move.manual_lot_name or '').strip()
         if not lot_name:
             return False
 
-        lot = StockLot.search([
+        lot = stock_lot.search([
             ('name', '=', lot_name),
             ('product_id', '=', move.product_id.id),
             ('company_id', 'in', [False, self.company_id.id]),
@@ -189,8 +255,8 @@ class StockPicking(models.Model):
 
     def _is_picking_customer_return(self, picking):
         return (
-                picking.location_id.usage == 'customer' and
-                picking.location_dest_id.usage == 'internal'
+            picking.location_id.usage == 'customer' and
+            picking.location_dest_id.usage == 'internal'
         )
 
     def _is_customer_return(self):
@@ -466,16 +532,15 @@ class StockPicking(models.Model):
                 message_type='comment',
                 subtype_xmlid='mail.mt_comment',
             )
+
     def _is_army_customer(self):
         self.ensure_one()
         return any(tag.name == 'عميل جيش' for tag in self.partner_id.category_id)
-
 
     def _action_done(self):
         res = super()._action_done()
 
         for picking in self:
-
             if picking.account_move_created:
                 continue
 
@@ -525,7 +590,6 @@ class StockPicking(models.Model):
             normal_returns._notify_specific_accountant_inbox()
             normal_returns._create_accountant_activity()
 
-
         return res
 
     def _create_return_account_move(self):
@@ -541,6 +605,9 @@ class StockPicking(models.Model):
                 qty = picking._get_done_qty_from_move(move)
                 amount = price * qty
 
+                if not amount:
+                    continue
+
                 receivable = partner.property_account_receivable_id
                 income = (
                     move.product_id.property_account_income_id
@@ -551,33 +618,28 @@ class StockPicking(models.Model):
                     'account_id': receivable.id,
                     'partner_id': partner.id,
                     'credit': amount,
-                    'debit': 0,
+                    'debit': 0.0,
                 }))
 
                 lines.append((0, 0, {
                     'account_id': income.id,
                     'partner_id': partner.id,
                     'debit': amount,
-                    'credit': 0,
+                    'credit': 0.0,
                 }))
-
-            print("LINES:", lines)
 
             if lines:
                 account_move = self.env['account.move'].create({
                     'move_type': 'entry',
                     'ref': picking.name,
                     'partner_id': partner.id,
+                    'stock_picking_id': picking.id,
                     'line_ids': lines,
                 })
-                print("ACCOUNT MOVE CREATED:", account_move.name, account_move.id)
                 account_move.action_post()
-                print("ACCOUNT MOVE POSTED:", account_move.name, account_move.id)
 
     def _create_delivery_account_move(self):
         for picking in self:
-            print("2222222222222222222222222")
-
             partner = picking.partner_id
             if not partner:
                 continue
@@ -585,29 +647,31 @@ class StockPicking(models.Model):
             lines = []
 
             for move in picking.move_ids:
-                price = move.price_unit
-                amount = price * move.quantity
+                price = move.price_unit or 0.0
+                qty = move.quantity or move.product_uom_qty or self._get_done_qty_from_move(move)
+                amount = price * qty
+
+                if not amount:
+                    continue
 
                 receivable = partner.property_account_receivable_id
                 income = (
-                        move.product_id.property_account_income_id
-                        or move.product_id.categ_id.property_account_income_categ_id
+                    move.product_id.property_account_income_id
+                    or move.product_id.categ_id.property_account_income_categ_id
                 )
 
-                # زيادة مديونية العميل
                 lines.append((0, 0, {
                     'account_id': receivable.id,
                     'partner_id': partner.id,
                     'debit': amount,
-                    'credit': 0,
+                    'credit': 0.0,
                 }))
 
-                # تسجيل الإيراد
                 lines.append((0, 0, {
                     'account_id': income.id,
                     'partner_id': partner.id,
                     'credit': amount,
-                    'debit': 0,
+                    'debit': 0.0,
                 }))
 
             if lines:
@@ -615,9 +679,11 @@ class StockPicking(models.Model):
                     'move_type': 'entry',
                     'ref': picking.name,
                     'partner_id': partner.id,
+                    'stock_picking_id': picking.id,
                     'line_ids': lines,
                 })
                 move.action_post()
+
 
 class StockMove(models.Model):
     _inherit = "stock.move"
@@ -653,6 +719,7 @@ class StockMove(models.Model):
                     move.serial_number_display = move.manual_lot_name
             else:
                 move.serial_number_display = False
+
     @api.onchange('analytic_account_id')
     def _onchange_analytic_account_id(self):
         for move in self:
