@@ -38,7 +38,7 @@ class StockPicking(models.Model):
         string='Analytic Precision',
         default=2,
     )
-    account_move_created = fields.Boolean()
+    account_move_created = fields.Boolean(default=False, copy=False)
     
     
     
@@ -468,18 +468,31 @@ class StockPicking(models.Model):
             )
     def _is_army_customer(self):
         self.ensure_one()
-        return 'army_customer' in self.partner_id.category_id.mapped('category_type')
+        return any(tag.name == 'عميل جيش' for tag in self.partner_id.category_id)
 
-    def button_validate(self):
+
+    def _action_done(self):
+        res = super()._action_done()
+
         for picking in self:
 
             if picking.account_move_created:
                 continue
 
-            if picking.picking_type_id.code == 'incoming' and self._is_picking_customer_return(picking):
+            if picking._is_customer_return() and picking._is_army_customer():
                 picking._create_return_account_move()
+                picking.account_move_created = True
+
             elif picking.picking_type_id.code == 'outgoing' and picking._is_army_customer():
                 picking._create_delivery_account_move()
+                picking.account_move_created = True
+
+        return res
+
+    def button_validate(self):
+        for picking in self:
+            if picking.account_move_created:
+                continue
 
             if not picking.need_approval:
                 picking.with_context(skip_validation=True).action_approve()
@@ -504,17 +517,19 @@ class StockPicking(models.Model):
         res = super().button_validate()
 
         done_returns = self.filtered(lambda p: p._is_customer_return())
-        if done_returns:
-            done_returns._create_credit_note_for_return()
-            done_returns._notify_specific_accountant_inbox()
-            done_returns._create_accountant_activity()
+        army_returns = done_returns.filtered(lambda p: p._is_army_customer())
+        normal_returns = done_returns - army_returns
 
-        picking.account_move_created = True
+        if normal_returns:
+            normal_returns._create_credit_note_for_return()
+            normal_returns._notify_specific_accountant_inbox()
+            normal_returns._create_accountant_activity()
+
+
         return res
 
     def _create_return_account_move(self):
         for picking in self:
-
             partner = picking.partner_id
             if not partner:
                 continue
@@ -522,16 +537,16 @@ class StockPicking(models.Model):
             lines = []
 
             for move in picking.move_ids:
-                price = move.price_unit
-                amount = price * move.quantity
+                price = move.origin_returned_move_id.price_unit or move.price_unit or 0.0
+                qty = picking._get_done_qty_from_move(move)
+                amount = price * qty
 
                 receivable = partner.property_account_receivable_id
                 income = (
-                        move.product_id.property_account_income_id
-                        or move.product_id.categ_id.property_account_income_categ_id
+                    move.product_id.property_account_income_id
+                    or move.product_id.categ_id.property_account_income_categ_id
                 )
 
-                # تقليل مديونية العميل
                 lines.append((0, 0, {
                     'account_id': receivable.id,
                     'partner_id': partner.id,
@@ -539,7 +554,6 @@ class StockPicking(models.Model):
                     'debit': 0,
                 }))
 
-                # عكس الإيراد
                 lines.append((0, 0, {
                     'account_id': income.id,
                     'partner_id': partner.id,
@@ -547,14 +561,18 @@ class StockPicking(models.Model):
                     'credit': 0,
                 }))
 
+            print("LINES:", lines)
+
             if lines:
-                move = self.env['account.move'].create({
+                account_move = self.env['account.move'].create({
                     'move_type': 'entry',
                     'ref': picking.name,
                     'partner_id': partner.id,
                     'line_ids': lines,
                 })
-                move.action_post()
+                print("ACCOUNT MOVE CREATED:", account_move.name, account_move.id)
+                account_move.action_post()
+                print("ACCOUNT MOVE POSTED:", account_move.name, account_move.id)
 
     def _create_delivery_account_move(self):
         for picking in self:
