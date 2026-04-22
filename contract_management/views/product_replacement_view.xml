@@ -60,11 +60,6 @@
                                     <field name="new_qty"/>
                                     <field name="new_price"/>
                                     <field name="new_total"/>
-                                    <field name="new_product_id" />
-                                    <field name="new_lot_id" />
-                                    <field name="new_qty" />
-                                    <field name="new_price" />
-                                    <field name="new_total" />
                                 </list>
                             </field>
                         </page>
