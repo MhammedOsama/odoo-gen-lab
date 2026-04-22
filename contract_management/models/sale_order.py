@@ -276,6 +276,7 @@ class SaleOrder(models.Model):
         vals.update({
             'branch_id': self.branch_id.id,
             'hospital_id': self.hospital_id.id,
+            'contract_ids': [(6, 0, self.contract_ids.ids)],
         })
 
         return vals

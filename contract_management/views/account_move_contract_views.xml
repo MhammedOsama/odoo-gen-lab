@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <record id="view_move_form_inherit_contracts" model="ir.ui.view">
+    <field name="name">account.move.form.inherit.contracts</field>
+    <field name="model">account.move</field>
+    <field name="inherit_id" ref="account.view_move_form"/>
+    <field name="priority" eval="200"/>
+    <field name="arch" type="xml">
+
+      <xpath expr="//field[@name='analytic_account_id']" position="after">
+        <field name="contract_ids"
+              widget="many2many_tags"
+              invisible="move_type not in ('out_invoice', 'out_refund')"/>
+        <field name="contract_no"
+              readonly="1"
+              invisible="move_type not in ('out_invoice', 'out_refund')"/>
+      </xpath>
+
+      <xpath expr="//field[@name='invoice_date']" position="after">
+        <field name="available_product_ids" invisible="1"/>
+      </xpath>
+
+      <!-- tree -->
+      <xpath expr="//field[@name='invoice_line_ids']/list/field[@name='product_id']" position="before">
+        <field name="available_product_ids" column_invisible="1"/>
+      </xpath>
+
+      <xpath expr="//field[@name='invoice_line_ids']/list/field[@name='product_id']" position="attributes">
+        <attribute name="domain">[('id', 'in', available_product_ids)]</attribute>
+      </xpath>
+
+      <!-- form -->
+      <xpath expr="//field[@name='invoice_line_ids']/form//field[@name='product_id']" position="before">
+        <field name="available_product_ids" invisible="1"/>
+      </xpath>
+
+      <xpath expr="//field[@name='invoice_line_ids']/form//field[@name='product_id']" position="attributes">
+        <attribute name="domain">[('id', 'in', available_product_ids)]</attribute>
+      </xpath>
+
+    </field>
+  </record>
+</odoo>

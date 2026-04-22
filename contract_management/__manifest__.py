@@ -29,6 +29,7 @@
         'views/stock_picking.xml',
         'views/product_replacement_view.xml',
         'views/electronic_number_views.xml',
+        'views/account_move_contract_views.xml',
         'data/sequence.xml',
         'data/cron.xml',
     ],
