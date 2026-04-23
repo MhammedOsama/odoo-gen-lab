@@ -63,6 +63,8 @@
                         <group>
                             <field name="contract_type" readonly="is_locked" />
                             <field name="partner_id" readonly="is_locked" />
+                            <field name="analytic_account_id" />
+                            <field name="analytic_distribution" widget="analytic_distribution" />
                         </group>
 
                         <group>
@@ -123,6 +125,7 @@
                 <field name="partner_id" />
                 <field name="contract_expiry_date" />
                 <field name="expiry_state" />
+                
             </list>
         </field>
     </record>

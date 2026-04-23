@@ -34,6 +34,91 @@ class ContractManagement(models.Model):
 
     is_locked = fields.Boolean(compute="_compute_is_locked")
 
+    analytic_account_id = fields.Many2one(
+    'account.analytic.account',
+    string='Analytic Account',
+    copy=False,
+    )
+    analytic_distribution = fields.Json(
+        string='Analytic Distribution',
+        copy=False,
+    )
+    analytic_precision = fields.Integer(
+        string='Analytic Precision',
+        default=2,
+    )
+
+
+    @api.onchange('analytic_account_id')
+    def _onchange_analytic_account_id(self):
+            for move in self:
+                if move.analytic_account_id:
+                    move.analytic_distribution = {
+                        str(move.analytic_account_id.id): 100.0
+                    }
+                else:
+                    move.analytic_distribution = False
+
+    @api.onchange('analytic_distribution')
+    def _onchange_analytic_distribution(self):
+        for move in self:
+            distribution = move.analytic_distribution or {}
+            if distribution and len(distribution) == 1:
+                move.analytic_account_id = int(list(distribution.keys())[0])
+            else:
+                move.analytic_account_id = False
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            if vals.get('picking_id') and not vals.get('analytic_distribution'):
+                picking = self.env['stock.picking'].browse(vals['picking_id'])
+                if picking.analytic_account_id:
+                    vals['analytic_account_id'] = picking.analytic_account_id.id
+                    vals['analytic_distribution'] = {
+                        str(picking.analytic_account_id.id): 100.0
+                    }
+        return super().create(vals_list)
+
+    def write(self, vals):
+        res = super().write(vals)
+
+        for move in self:
+            if 'analytic_account_id' in vals:
+                if move.analytic_account_id:
+                    super(ContractManagement, move).write({
+                        'analytic_distribution': {
+                            str(move.analytic_account_id.id): 100.0
+                        }
+                    })
+                else:
+                    super(ContractManagement, move).write({
+                        'analytic_distribution': False
+                    })
+
+            elif 'analytic_distribution' in vals:
+                distribution = move.analytic_distribution or {}
+                if distribution and len(distribution) == 1:
+                    analytic_id = int(list(distribution.keys())[0])
+                    if move.analytic_account_id.id != analytic_id:
+                        super(ContractManagement, move).write({
+                            'analytic_account_id': analytic_id
+                        })
+                else:
+                    if move.analytic_account_id:
+                        super(ContractManagement, move).write({
+                            'analytic_account_id': False
+                        })
+
+        return res
+
+
+
+
+
+
+
+
     def _compute_is_locked(self):
         for rec in self:
             rec.is_locked = (
