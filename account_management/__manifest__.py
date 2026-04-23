@@ -15,11 +15,12 @@
     'data': [
         "security/ir.model.access.csv",
         'data/review_pitch_sequence.xml',
-        'data/cron.xml',
+        # 'data/cron.xml',
         "views/account_move_views.xml",
         'views/account_payment_register_views.xml',
         'views/review_pitch_views.xml',
         'views/account_journal_view.xml',
+        'wizard/invoice_deduction_wizard_view.xml',
     ],
     'installable': True,
     'application': True,

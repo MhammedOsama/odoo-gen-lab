@@ -35,6 +35,55 @@ class ProductReplacement(models.Model):
         string='Analytic Precision',
         default=2
     )
+    journal_entry_count = fields.Integer(
+        compute="_compute_counts",
+        string="Journal Entries"
+    )
+
+    picking_count = fields.Integer(
+        compute="_compute_counts",
+        string="Pickings"
+    )
+
+    def _compute_counts(self):
+        for rec in self:
+            rec.journal_entry_count = self.env['account.move'].search_count([
+                ('ref', '=', rec.name)
+            ])
+
+            rec.picking_count = self.env['stock.picking'].search_count([
+                ('origin', '=', rec.name)
+            ])
+
+    def action_view_journal_entries(self):
+        self.ensure_one()
+
+        moves = self.env['account.move'].search([
+            ('ref', '=', self.name)
+        ])
+
+        return {
+            'type': 'ir.actions.act_window',
+            'name': 'Journal Entries',
+            'res_model': 'account.move',
+            'view_mode': 'tree,form',
+            'domain': [('id', 'in', moves.ids)],
+        }
+
+    def action_view_pickings(self):
+        self.ensure_one()
+
+        pickings = self.env['stock.picking'].search([
+            ('origin', '=', self.name)
+        ])
+
+        return {
+            'type': 'ir.actions.act_window',
+            'name': 'Pickings',
+            'res_model': 'stock.picking',
+            'view_mode': 'tree,form',
+            'domain': [('id', 'in', pickings.ids)],
+        }
 
     @api.depends('difference_amount', 'paid_amount')
     def _compute_remaining(self):

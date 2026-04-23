@@ -47,7 +47,31 @@ class SaleOrder(models.Model):
     'hr.employee',
     string='Delivery Representative'
     )
-    
+    delivery_order = fields.Char(string='أمر التوريد')
+    currency_id = fields.Many2one('res.currency')
+
+    @api.onchange('currency_id','order_line.product_uom_qty','order_line.price_unit')
+    def _onchange_currency_id(self):
+        for order in self:
+            if not order.currency_id:
+                continue
+
+            for line in order.order_line:
+                if not line.product_id:
+                    continue
+
+                line.base_price_unit = line.price_unit
+                base_price = line.base_price_unit or line.price_unit
+                order_origin_currency = order._origin.currency_id
+                order_currency = order.currency_id
+
+                new_price = order_origin_currency._convert(
+                    base_price,
+                    order_currency,
+                    order.company_id,
+                    order.date_order or fields.Date.today()
+                )
+                line.price_unit = new_price
 
     def write(self, vals):
         res = super().write(vals)
@@ -335,6 +359,7 @@ class SaleOrderLine(models.Model):
         string="Quantity To Deliver",
         default=0.0
     )
+    base_price_unit = fields.Float("Base Price")
 
     @api.onchange('analytic_account_id')
     def _onchange_analytic_account_id(self):

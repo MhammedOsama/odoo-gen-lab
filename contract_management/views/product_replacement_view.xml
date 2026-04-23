@@ -6,19 +6,38 @@
             <form>
                 <header>
                     <button name="action_confirm"
-                        type="object"
-                        string="Confirm"
-                        class="btn-primary"
-                        invisible="state != 'draft'" />
+                            type="object"
+                            string="Confirm"
+                            class="btn-primary"
+                            invisible="state != 'draft'"/>
                     <button name="action_complete_replacement"
-                        type="object"
-                        string="Complete Replacement"
-                        class="btn-primary"
-                        invisible="state != 'waiting_replacement'" />
-                    <field name="state" widget="statusbar" />
+                            type="object"
+                            string="Complete Replacement"
+                            class="btn-primary"
+                            invisible="state != 'waiting_replacement'"/>
+                    <field name="state" widget="statusbar"/>
                 </header>
 
                 <sheet>
+                    <div class="oe_button_box" name="button_box">
+
+                        <!-- Journal Entries -->
+                        <button name="action_view_journal_entries"
+                                type="object"
+                                class="oe_stat_button"
+                                icon="fa-book">
+                            <field name="journal_entry_count" widget="statinfo" string="Entries"/>
+                        </button>
+
+                        <!-- Pickings -->
+                        <button name="action_view_pickings"
+                                type="object"
+                                class="oe_stat_button"
+                                icon="fa-truck">
+                            <field name="picking_count" widget="statinfo" string="Pickings"/>
+                        </button>
+
+                    </div>
                     <group>
                         <group>
                             <field name="name" readonly="state == 'done'"/>
@@ -39,7 +58,7 @@
                             <field name="analytic_account_id" readonly="state == 'done'"/>
                             <field name="analytic_precision" invisible="1" readonly="state == 'done'"/>
                             <field name="analytic_distribution" widget="analytic_distribution"
-                                readonly="1" />
+                                   readonly="1"/>
                         </group>
                     </group>
 
@@ -47,11 +66,11 @@
                         <page string="Lines">
                             <field name="line_ids" readonly="state == 'done'">
                                 <list editable="bottom">
-                                    <field name="old_product_id" />
-                                    <field name="old_lot_id" />
-                                    <field name="old_qty" />
-                                    <field name="old_price" />
-                                    <field name="old_total" />
+                                    <field name="old_product_id"/>
+                                    <field name="old_lot_id"/>
+                                    <field name="old_qty"/>
+                                    <field name="old_price"/>
+                                    <field name="old_total"/>
 
                                     <field name="new_product_id"/>
                                     <field name="new_lot_id"
@@ -77,8 +96,8 @@
 
     <!-- 2️⃣ Menu under Sales -->
     <menuitem id="menu_replacement_root"
-        name="Replacements"
-        parent="sale.sale_menu_root"
-        action="action_replacement"
-        sequence="35" />
+              name="Replacements"
+              parent="sale.sale_menu_root"
+              action="action_replacement"
+              sequence="35"/>
 </odoo>

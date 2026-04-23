@@ -129,7 +129,17 @@ class AccountMove(models.Model):
     hospital_id = fields.Many2one('res.partner')
     is_merged_invoice = fields.Boolean("Merged Invoice")
 
-
+    def action_invoice_deduction(self):
+        return {
+            'name': 'Apply Deduction',
+            'type': 'ir.actions.act_window',
+            'res_model': 'invoice.deduction.wizard',
+            'view_mode': 'form',
+            'target': 'new',
+            'context': {
+                'active_ids': self.ids,
+            },
+        }
 
     def action_collect_invoices(self):
         if not self:

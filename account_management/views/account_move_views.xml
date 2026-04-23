@@ -1,190 +1,212 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-  <record id="account_move_form_tracking" model="ir.ui.view">
-    <field name="name">account.move.form.tracking</field>
-    <field name="model">account.move</field>
-    <field name="inherit_id" ref="account.view_move_form" />
-    <field name="arch" type="xml">
+    <record id="account_move_form_tracking" model="ir.ui.view">
+        <field name="name">account.move.form.tracking</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_move_form"/>
+        <field name="arch" type="xml">
 
-      <!-- Approval Buttons -->
-      <xpath expr="//header" position="inside">
-        <button name="action_sales_approve"
-          type="object"
-          string="Approve Sales"
-          class="btn-secondary"
-          groups="sales_team.group_sale_salesman"
-          invisible="state != 'draft' or sales_approved" />
+            <!-- Approval Buttons -->
+            <xpath expr="//header" position="inside">
+                <button name="action_sales_approve"
+                        type="object"
+                        string="Approve Sales"
+                        class="btn-secondary"
+                        groups="sales_team.group_sale_salesman"
+                        invisible="state != 'draft' or sales_approved"/>
 
-        <button name="action_accountant_approve"
-          type="object"
-          string="Approve Accountant"
-          class="btn-primary"
-          groups="account.group_account_invoice"
-          invisible="state != 'draft' or accountant_approved" />
+                <button name="action_accountant_approve"
+                        type="object"
+                        string="Approve Accountant"
+                        class="btn-primary"
+                        groups="account.group_account_invoice"
+                        invisible="state != 'draft' or accountant_approved"/>
 
-        <button name="action_reset_approvals"
-          type="object"
-          string="Reset Approvals"
-          class="btn-secondary"
-          groups="account.group_account_invoice"
-          invisible="state != 'draft' or (not sales_approved and not accountant_approved)" />
-      </xpath>
-      <xpath expr="//field[@name='invoice_line_ids']/list/field[@name='price_unit']"
-        position="after">
-        <field name="analytic_distribution"
-          widget="analytic_distribution"
-          readonly="1"
-          optional="show" />
-      </xpath>
+                <button name="action_reset_approvals"
+                        type="object"
+                        string="Reset Approvals"
+                        class="btn-secondary"
+                        groups="account.group_account_invoice"
+                        invisible="state != 'draft' or (not sales_approved and not accountant_approved)"/>
+            </xpath>
+            <xpath expr="//field[@name='invoice_line_ids']/list/field[@name='price_unit']"
+                   position="after">
+                <field name="analytic_distribution"
+                       widget="analytic_distribution"
+                       readonly="1"
+                       optional="show"/>
+            </xpath>
 
-      <xpath expr="//field[@name='invoice_line_ids']/form//field[@name='price_unit']"
-        position="after">
-        <field name="analytic_distribution"
-          widget="analytic_distribution"
-          readonly="1" />
-      </xpath>
-      <!-- Analytic Account فوق في الجزء الظاهر -->
-      <xpath expr="//div[hasclass('o_td_label')]" position="before">
-        <label for="analytic_account_id" string="Analytic Account" />
-        <field name="analytic_account_id" string="Analytic Account" nolabel="1" />
-        <field name="bill_collection_id" readonly="state in ('sale','cancel')" />
-        <!-- Product image -->
-        <label for="product_image" string="Image" />
-        <field name="product_image" filename="product_image_filename" nolabel="1" />
-        <field name="collected_invoice_ids" string="Collected Invoices" widget="many2many_tags"/>
-        <field name="merged_into_invoice_id" string="Merged Into Invoice" />
-      </xpath>
+            <xpath expr="//field[@name='invoice_line_ids']/form//field[@name='price_unit']"
+                   position="after">
+                <field name="analytic_distribution"
+                       widget="analytic_distribution"
+                       readonly="1"/>
+            </xpath>
+            <!-- Analytic Account فوق في الجزء الظاهر -->
+            <xpath expr="//div[hasclass('o_td_label')]" position="before">
+                <label for="analytic_account_id" string="Analytic Account"/>
+                <field name="analytic_account_id" string="Analytic Account" nolabel="1"/>
+                <field name="bill_collection_id" readonly="state in ('sale','cancel')"/>
+                <!-- Product image -->
+                <label for="product_image" string="Image"/>
+                <field name="product_image" filename="product_image_filename" nolabel="1"/>
+                <field name="collected_invoice_ids" string="Collected Invoices" widget="many2many_tags"/>
+                <field name="merged_into_invoice_id" string="Merged Into Invoice"/>
+            </xpath>
 
-        <xpath expr="//field[@name='partner_id']" position="after">
-            <field name="branch_id"/>
-            <field name="hospital_id"/>
-        </xpath>
+            <xpath expr="//field[@name='partner_id']" position="after">
+                <field name="branch_id"/>
+                <field name="hospital_id"/>
+            </xpath>
 
-      <!-- شيل عمود Analytic من اللاينز لو ظاهر -->
-      <xpath expr="//field[@name='invoice_line_ids']/list//field[@name='analytic_distribution']"
-        position="replace" />
-      <xpath expr="//field[@name='invoice_line_ids']/form//field[@name='analytic_distribution']"
-        position="replace" />
+            <!-- شيل عمود Analytic من اللاينز لو ظاهر -->
+            <xpath expr="//field[@name='invoice_line_ids']/list//field[@name='analytic_distribution']"
+                   position="replace"/>
+            <xpath expr="//field[@name='invoice_line_ids']/form//field[@name='analytic_distribution']"
+                   position="replace"/>
 
 
-      <!-- Lots / Expiration فقط -->
-      <xpath expr="//field[@name='invoice_line_ids']//field[@name='price_unit']" position="after">
-        <field name="lot_ids" widget="many2many_tags" optional="show" />
-        <field name="expiration_dates" optional="show" />
-      </xpath>
+            <!-- Lots / Expiration فقط -->
+            <xpath expr="//field[@name='invoice_line_ids']//field[@name='price_unit']" position="after">
+                <field name="lot_ids" widget="many2many_tags" optional="show"/>
+                <field name="expiration_dates" optional="show"/>
+            </xpath>
 
-      <xpath expr="//notebook" position="inside">
-        <page string="Tracking">
+            <xpath expr="//notebook" position="inside">
+                <page string="Tracking">
 
-          <group string="بيانات أساسية قبل التتبع" col="2">
-            <group>
-              <field name="entity_name" />
-              <field name="entity_code" />
-              <field name="invoice_number_ref" />
-              <field name="fund_name" />
-              <field name="mini_permission_number" />
-              <field name="form_date" />
-              <field name="form_open_date" />
-              <field name="form_close_date" />
-            </group>
-            <group>
-              <field name="supply_order_number" />
-              <field name="supply_duration" />
-              <field name="receipt_date" />
-              <field name="supply_order_date" />
-              <field name="related_invoice_id" />
-              <field name="payment_number" />
-              <field name="cvv_number" />
-            </group>
-          </group>
+                    <group string="بيانات أساسية قبل التتبع" col="2">
+                        <group>
+                            <field name="entity_name"/>
+                            <field name="entity_code"/>
+                            <field name="invoice_number_ref"/>
+                            <field name="fund_name"/>
+                            <field name="mini_permission_number"/>
+                            <field name="form_date"/>
+                            <field name="form_open_date"/>
+                            <field name="form_close_date"/>
+                        </group>
+                        <group>
+                            <field name="supply_order_number"/>
+                            <field name="supply_duration"/>
+                            <field name="receipt_date"/>
+                            <field name="supply_order_date"/>
+                            <field name="related_invoice_id"/>
+                            <field name="payment_number"/>
+                            <field name="cvv_number"/>
+                        </group>
+                    </group>
 
-          <separator string="مراحل التتبع" colspan="2" />
+                    <separator string="مراحل التتبع" colspan="2"/>
 
-          <group col="2">
-            <group string="Step 1: Upload">
-              <field name="upload" />
-              <field name="upload_date" invisible="upload == False" />
-              <field name="upload_attachment_ids"
-                widget="many2many_binary"
-                invisible="upload == False" />
-            </group>
+                    <group col="2">
+                        <group string="Step 1: Upload">
+                            <field name="upload"/>
+                            <field name="upload_date" invisible="upload == False"/>
+                            <field name="upload_attachment_ids"
+                                   widget="many2many_binary"
+                                   invisible="upload == False"/>
+                        </group>
 
-            <group string="Step 2: Inspection" invisible="upload == False">
-              <field name="inspection" />
-              <field name="inspection_date" invisible="inspection == False" />
-              <field name="inspection_attachment_ids"
-                widget="many2many_binary"
-                invisible="inspection == False" />
-            </group>
+                        <group string="Step 2: Inspection" invisible="upload == False">
+                            <field name="inspection"/>
+                            <field name="inspection_date" invisible="inspection == False"/>
+                            <field name="inspection_attachment_ids"
+                                   widget="many2many_binary"
+                                   invisible="inspection == False"/>
+                        </group>
 
-            <group string="Step 3: Payment Link" invisible="upload == False or inspection == False">
-              <field name="payment_link" />
-              <field name="payment_date" invisible="payment_link == False" />
-              <field name="payment_attachment_ids"
-                widget="many2many_binary"
-                invisible="payment_link == False" />
-            </group>
+                        <group string="Step 3: Payment Link" invisible="upload == False or inspection == False">
+                            <field name="payment_link"/>
+                            <field name="payment_date" invisible="payment_link == False"/>
+                            <field name="payment_attachment_ids"
+                                   widget="many2many_binary"
+                                   invisible="payment_link == False"/>
+                        </group>
 
-            <group string="Step 4: Review"
-              invisible="upload == False or inspection == False or payment_link == False">
-              <field name="review" />
-              <field name="review_date" invisible="review == False" />
-              <field name="review_attachment_ids"
-                widget="many2many_binary"
-                invisible="review == False" />
-            </group>
+                        <group string="Step 4: Review"
+                               invisible="upload == False or inspection == False or payment_link == False">
+                            <field name="review"/>
+                            <field name="review_date" invisible="review == False"/>
+                            <field name="review_attachment_ids"
+                                   widget="many2many_binary"
+                                   invisible="review == False"/>
+                        </group>
 
-            <group string="Step 5: Cashing"
-              invisible="upload == False or inspection == False or payment_link == False or review == False">
-              <field name="cashing" />
-              <field name="cashing_date" invisible="cashing == False" />
-              <field name="cashing_attachment_ids"
-                widget="many2many_binary"
-                invisible="cashing == False" />
-            </group>
-          </group>
+                        <group string="Step 5: Cashing"
+                               invisible="upload == False or inspection == False or payment_link == False or review == False">
+                            <field name="cashing"/>
+                            <field name="cashing_date" invisible="cashing == False"/>
+                            <field name="cashing_attachment_ids"
+                                   widget="many2many_binary"
+                                   invisible="cashing == False"/>
+                        </group>
+                    </group>
 
-          <separator string="Approvals" colspan="2"
-            invisible="not sales_approved and not accountant_approved" />
+                    <separator string="Approvals" colspan="2"
+                               invisible="not sales_approved and not accountant_approved"/>
 
-          <group invisible="not sales_approved and not accountant_approved" col="2">
-            <group invisible="not sales_approved" string="Sales Approval">
-              <field name="approval_state" readonly="1" />
-              <field name="sales_approved" readonly="1" />
-              <field name="sales_approved_by" readonly="1" />
-              <field name="sales_approved_date" readonly="1" />
-            </group>
+                    <group invisible="not sales_approved and not accountant_approved" col="2">
+                        <group invisible="not sales_approved" string="Sales Approval">
+                            <field name="approval_state" readonly="1"/>
+                            <field name="sales_approved" readonly="1"/>
+                            <field name="sales_approved_by" readonly="1"/>
+                            <field name="sales_approved_date" readonly="1"/>
+                        </group>
 
-            <group invisible="not accountant_approved" string="Accountant Approval">
-              <field name="accountant_approved" readonly="1" />
-              <field name="accountant_approved_by" readonly="1" />
-              <field name="accountant_approved_date" readonly="1" />
-            </group>
-          </group>
+                        <group invisible="not accountant_approved" string="Accountant Approval">
+                            <field name="accountant_approved" readonly="1"/>
+                            <field name="accountant_approved_by" readonly="1"/>
+                            <field name="accountant_approved_date" readonly="1"/>
+                        </group>
+                    </group>
 
-        </page>
-      </xpath>
+                </page>
+            </xpath>
 
-      <xpath expr="//page[@name='other_info']" position="inside">
+            <xpath expr="//page[@name='other_info']" position="inside">
 
-        <separator string="بيانات الشحن والتعاقد" colspan="2" />
+                <separator string="بيانات الشحن والتعاقد" colspan="2"/>
 
-        <group col="2">
-          <group>
-            <field name="invoice_ref_no" />
-            <field name="shipping_policy_no" />
-            <field name="shipping_company" />
-            <field name="customs_clearance" />
-          </group>
+                <group col="2">
+                    <group>
+                        <field name="invoice_ref_no"/>
+                        <field name="shipping_policy_no"/>
+                        <field name="shipping_company"/>
+                        <field name="customs_clearance"/>
+                    </group>
 
-          <group>
-            <field name="due_date_custom" />
-            <field name="contract_type" />
-            <field name="import_approval_no" />
-          </group>
-        </group>
+                    <group>
+                        <field name="due_date_custom"/>
+                        <field name="contract_type"/>
+                        <field name="import_approval_no"/>
+                    </group>
+                </group>
 
-      </xpath>
-    </field>
-  </record>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_move_tree_inherit_buttons" model="ir.ui.view">
+        <field name="name">account.move.tree.buttons</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_out_invoice_tree"/>
+        <field name="arch" type="xml">
+            <!--account.view_invoice_tree-->
+
+            <xpath expr="//button[@name='action_force_register_payment']" position="after">
+                <button name="action_collect_invoices"
+                        type="object"
+                        string="Collect &amp; Merge Invoices"
+                        class="btn-secondary"/>
+                <button name="action_invoice_deduction"
+                        type="object"
+                        string="Deduct Invoices"
+                        class="btn-secondary"/>
+            </xpath>
+
+        </field>
+    </record>
+
 </odoo>
