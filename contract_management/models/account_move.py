@@ -31,13 +31,14 @@ class AccountMove(models.Model):
                 [c for c in rec.contract_ids.mapped('contract_no') if c]
             )
 
-    @api.depends('contract_ids', 'contract_ids.line_ids.product_id')
+    @api.depends('contract_ids', 'contract_ids.line_ids.product_id', 'move_type')
     def _compute_available_product_ids(self):
+        Product = self.env['product.product']
         for rec in self:
             if rec.move_type in ('out_invoice', 'out_refund') and rec.contract_ids:
                 rec.available_product_ids = rec.contract_ids.mapped('line_ids.product_id')
             else:
-                rec.available_product_ids = self.env['product.product']
+                rec.available_product_ids = Product.search([('sale_ok', '=', True)])
 
     @api.onchange('contract_ids')
     def _onchange_contract_ids(self):
@@ -81,19 +82,3 @@ class AccountMoveLine(models.Model):
         check_company=True,
     )
 
-    @api.onchange('product_id')
-    def _onchange_product_id_contract_domain(self):
-        for line in self:
-            if (
-                line.move_id.move_type in ('out_invoice', 'out_refund')
-                and line.move_id.contract_ids
-                and line.product_id
-                and line.product_id not in line.available_product_ids
-            ):
-                line.product_id = False
-                return {
-                    'warning': {
-                        'title': _('Invalid Product'),
-                        'message': _('This product is not included in the selected contract.'),
-                    }
-                }
