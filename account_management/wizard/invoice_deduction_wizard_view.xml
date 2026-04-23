@@ -7,7 +7,11 @@
         <field name="arch" type="xml">
             <form>
                 <group>
-                    <field name="percentage"/>
+                    <field name="tax_use" invisible="1"/>
+                    <field name="deduction_tax_id"
+                        options="{'no_create': True, 'no_open': True}"
+                        placeholder="اختار استقطاع WH..."/>
+                    <!-- <field name="percentage"/> -->
                 </group>
                 <footer>
                     <button name="action_apply" type="object" string="Apply" class="btn-primary"/>
