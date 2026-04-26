@@ -202,7 +202,7 @@
                         class="btn-secondary"/>
                 <button name="action_invoice_deduction"
                         type="object"
-                        string="Deduct Invoices"
+                        string="استقطاع"
                         class="btn-secondary"/>
             </xpath>
 

@@ -16,7 +16,9 @@
                         <field name="journal_entry_count" widget="statinfo" string="القيود المحاسبية"/>
                     </button>
                 </xpath>
-
+                <xpath expr="//field[@name='move_ids']/list/field[@name='quantity']" position="attributes">
+                    <attribute name="column_invisible">1</attribute>
+                </xpath>    
                 <xpath expr="//field[@name='picking_type_id']" position="after">
                     <field name="user_id" position="move" />
                     <field name="analytic_account_id" />
@@ -27,6 +29,7 @@
                 </xpath>
 
                 <xpath expr="//field[@name='move_ids']/list/field[@name='product_id']" position="after">
+                    <field name="product_uom_qty" string="Quantity" readonly="parent.state == 'done'"/>
                     <field name="note" readonly="parent.state == 'done'" />
                     <field name="manual_lot_name" string="Lot" readonly="parent.state == 'done'" />
                     <field name="serial_number_display" string="Serial Numbers" readonly="1" />

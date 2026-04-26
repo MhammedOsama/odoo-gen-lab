@@ -217,6 +217,8 @@ class StockPicking(models.Model):
 
         return lot
 
+    
+
     def _apply_manual_lot_on_move_lines(self):
         for picking in self:
             for move in picking.move_ids:
@@ -559,9 +561,24 @@ class StockPicking(models.Model):
             if picking.account_move_created:
                 continue
 
+            # ✅ 1) إنشاء move_line علشان الكمية تظهر فورًا
+            for move in picking.move_ids:
+                if not move.move_line_ids:
+                    self.env['stock.move.line'].create({
+                        'move_id': move.id,
+                        'picking_id': picking.id,
+                        'product_id': move.product_id.id,
+                        'product_uom_id': move.product_uom.id,
+                        'location_id': move.location_id.id,
+                        'location_dest_id': move.location_dest_id.id,
+                        'qty_done': move.product_uom_qty,
+                    })
+
+            # ✅ 2) الموافقات
             if not picking.need_approval:
                 picking.with_context(skip_validation=True).action_approve()
 
+            # ✅ 3) Analytic Validation
             for move in picking.move_ids:
                 if not move.analytic_distribution:
                     raise ValidationError(
@@ -569,14 +586,17 @@ class StockPicking(models.Model):
                         % move.product_id.display_name
                     )
 
+            # ✅ 4) اللوت يفضل إجباري (زي ما إنت عايز)
             for move in picking.move_ids:
                 if move.product_id and move.product_id.tracking in ('lot', 'serial'):
                     if not self.env.context.get('skip_lot_validation'):
                         if not move.manual_lot_name:
-                            raise ValidationError(_(
-                                "Please set Lot for product: %s"
-                            ) % move.product_id.display_name)
+                            raise ValidationError(
+                                _("Please set Lot for product: %s")
+                                % move.product_id.display_name
+                            )
 
+            # ✅ 5) تطبيق اللوت بعد إدخاله
             picking._apply_manual_lot_on_move_lines()
 
         res = super().button_validate()
@@ -591,6 +611,7 @@ class StockPicking(models.Model):
             normal_returns._create_accountant_activity()
 
         return res
+
 
     def _create_return_account_move(self):
         for picking in self:
