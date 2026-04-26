@@ -54,7 +54,12 @@
                 <field name="collected_invoice_ids" string="Collected Invoices" widget="many2many_tags"/>
                 <field name="merged_into_invoice_id" string="Merged Into Invoice"/>
             </xpath>
-
+            <xpath expr="//h1" position="after">
+                <group>
+                    <field name="sale_responsible_id" readonly="1"/>
+                    <field name="picking_responsible_id" readonly="1"/>
+                </group>
+            </xpath>
             <xpath expr="//field[@name='partner_id']" position="after">
                 <field name="branch_id"/>
                 <field name="hospital_id"/>

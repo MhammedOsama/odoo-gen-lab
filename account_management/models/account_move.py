@@ -129,6 +129,40 @@ class AccountMove(models.Model):
     hospital_id = fields.Many2one('res.partner')
     is_merged_invoice = fields.Boolean("Merged Invoice")
 
+    sale_responsible_id = fields.Many2one(
+        'hr.employee',
+        string='مسؤول البيع',
+        compute='_compute_invoice_responsibles',
+        store=True,
+    )
+
+    picking_responsible_id = fields.Many2one(
+        'res.users',
+        string='مسؤول الاستلام',
+        compute='_compute_invoice_responsibles',
+        store=True,
+    )
+
+    @api.depends(
+        'invoice_line_ids.sale_line_ids.order_id',
+        'invoice_line_ids.sale_line_ids.move_ids.picking_id.user_id',
+    )
+    def _compute_invoice_responsibles(self):
+        for move in self:
+            sale_orders = move.invoice_line_ids.mapped('sale_line_ids.order_id')
+            pickings = move.invoice_line_ids.mapped('sale_line_ids.move_ids.picking_id')
+
+            sale_responsible = False
+            sale_order = sale_orders[:1]
+            if sale_order and 'delivery_rep_id' in sale_order._fields:
+                sale_responsible = sale_order.delivery_rep_id.id or False
+
+            picking = pickings[:1]
+
+            move.sale_responsible_id = sale_responsible
+            move.picking_responsible_id = picking.user_id.id if picking and picking.user_id else False
+
+
     def action_invoice_deduction(self):
         return {
             'name': 'Apply Deduction',
