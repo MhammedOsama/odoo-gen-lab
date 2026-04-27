@@ -61,6 +61,7 @@
                         </group>
                         <group>
                             <field name="invoice_date"/>
+                            <field name="collected_invoice_ids"/>
                             <field name="currency_id"/>
                         </group>
                     </group>
