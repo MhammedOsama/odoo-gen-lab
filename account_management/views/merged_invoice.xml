@@ -61,7 +61,7 @@
                         </group>
                         <group>
                             <field name="invoice_date"/>
-                            <field name="collected_invoice_ids"/>
+                            <field name="collected_invoice_ids" widget="many2many_tags"/>
                             <field name="currency_id"/>
                         </group>
                     </group>
