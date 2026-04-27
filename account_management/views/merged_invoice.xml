@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+
+    <!-- ===================== LIST VIEW ===================== -->
+    <record id="view_merged_invoice_list" model="ir.ui.view">
+        <field name="name">merged.invoice.list</field>
+        <field name="model">merged.invoice</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="invoice_date"/>
+                <field name="currency_id"/>
+                <field name="state"/>
+                <field name="amount_total"/>
+            </list>
+        </field>
+    </record>
+
+
+    <!-- ===================== FORM VIEW ===================== -->
+    <record id="view_merged_invoice_form" model="ir.ui.view">
+        <field name="name">merged.invoice.form</field>
+        <field name="model">merged.invoice</field>
+        <field name="arch" type="xml">
+            <form>
+
+                <header>
+
+                    <!-- Confirm -->
+                    <button name="action_post"
+                            type="object"
+                            string="Confirm"
+                            class="btn-primary"
+                            invisible="state in ('posted','cancel')"/>
+
+                    <!-- Cancel -->
+                    <button name="action_cancel"
+                            type="object"
+                            string="Cancel"
+                            invisible="state == 'cancel'"/>
+
+                    <!-- Reset -->
+                    <button name="action_reset_to_draft"
+                            type="object"
+                            string="Reset to Draft"
+                            invisible="state == 'draft'"/>
+
+                    <!-- Statusbar -->
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="draft,posted,cancel"/>
+
+                </header>
+
+                <sheet>
+
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="partner_id"/>
+                        </group>
+                        <group>
+                            <field name="invoice_date"/>
+                            <field name="currency_id"/>
+                        </group>
+                    </group>
+
+                    <notebook>
+
+                        <page string="Invoice Lines">
+                            <field name="line_ids" readonly="state != 'draft'">
+                                <list editable="bottom" create="false" delete="false">
+                                    <field name="product_id"/>
+                                    <field name="name"/>
+                                    <field name="quantity"/>
+                                    <field name="price_unit"/>
+                                    <field name="account_id" optional="hide"/>
+                                    <field name="tax_ids" widget="many2many_tags" optional="hide"/>
+                                    <field name="price_subtotal_without_tax"/>
+                                    <field name="price_subtotal_with_tax"/>
+                                </list>
+                            </field>
+
+                            <group class="oe_subtotal_footer">
+                                <field name="amount_total" readonly="1"/>
+                            </group>
+
+                        </page>
+
+                    </notebook>
+
+                </sheet>
+
+            </form>
+        </field>
+    </record>
+
+
+    <!-- ===================== ACTION ===================== -->
+    <record id="action_merged_invoice" model="ir.actions.act_window">
+        <field name="name">Merged Invoices</field>
+        <field name="res_model">merged.invoice</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+
+    <!-- ===================== MENU ===================== -->
+    <menuitem id="menu_merged_invoice"
+              name="Merged Invoices"
+              parent="account.menu_finance_receivables"
+              action="action_merged_invoice"
+              sequence="5"/>
+
+</odoo>

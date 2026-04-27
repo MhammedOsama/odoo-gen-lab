@@ -114,20 +114,9 @@ class AccountMove(models.Model):
         ('sales', 'Sales Approved'),
         ('accountant', 'Accountant Approved'),
     ], string="Approval State", compute="_compute_approval_state", store=True)
-    collected_invoice_ids = fields.Many2many(
-        'account.move',
-        'account_move_collect_rel',  # relation table
-        'new_invoice_id',
-        'old_invoice_id',
-        string="Collected Invoices"
-    )
-    merged_into_invoice_id = fields.Many2one(
-        'account.move',
-        string="Merged Into"
-    )
+    merged_invoice_id = fields.Many2one('merged.invoice')
     branch_id = fields.Many2one('res.partner')
     hospital_id = fields.Many2one('res.partner')
-    is_merged_invoice = fields.Boolean("Merged Invoice")
 
     sale_responsible_id = fields.Many2one(
         'hr.employee',
@@ -179,7 +168,6 @@ class AccountMove(models.Model):
         if not self:
             raise UserError(_("No invoices selected"))
 
-        # ✅ validations
         partners = self.mapped('partner_id')
         if len(partners) > 1:
             raise UserError(_("All invoices must have the same customer"))
@@ -198,13 +186,14 @@ class AccountMove(models.Model):
 
         partner = partners[0]
 
-        # ✅ create new (merged) invoice - DRAFT فقط
-        new_invoice = self.env['account.move'].create({
-            'move_type': 'out_invoice',
+        # 🔥 create merged invoice
+        merged = self.env['merged.invoice'].create({
             'partner_id': partner.id,
             'invoice_date': fields.Date.today(),
             'currency_id': currencies[0].id,
+            'collected_invoice_ids': [(6, 0, self.ids)],
         })
+
         lines = []
         for inv in self:
             for line in inv.invoice_line_ids:
@@ -215,23 +204,23 @@ class AccountMove(models.Model):
                     'price_unit': line.price_unit,
                     'account_id': line.account_id.id,
                     'tax_ids': [(6, 0, line.tax_ids.ids)],
-                    'analytic_distribution': line.analytic_distribution,
                 }))
-        new_invoice.write({
-            'invoice_line_ids': lines
+
+        merged.write({
+            'line_ids': lines
         })
-        new_invoice.is_merged_invoice = True
-        new_invoice.collected_invoice_ids = [(6, 0, self.ids)]
+
+        # 🔗 ربط الفواتير
         for inv in self:
-            inv.merged_into_invoice_id = new_invoice.id
+            inv.merged_invoice_id = merged.id
+
         return {
             'type': 'ir.actions.act_window',
             'name': _('Merged Invoice'),
-            'res_model': 'account.move',
-            'res_id': new_invoice.id,
+            'res_model': 'merged.invoice',
+            'res_id': merged.id,
             'view_mode': 'form',
         }
-
 
     def action_register_payment(self):
         for rec in self:
@@ -448,8 +437,6 @@ class AccountMove(models.Model):
             return super().action_post()
 
         for rec in self:
-            if rec.is_merged_invoice:
-                raise UserError("You cannot post a merged invoice.")
             if rec.move_type != 'entry':
                 if not rec.accountant_approved:
                     raise UserError(_("Accountant approval is required before confirming/posting the invoice."))

@@ -17,6 +17,7 @@
         'data/review_pitch_sequence.xml',
         # 'data/cron.xml',
         "views/account_move_views.xml",
+        "views/merged_invoice.xml",
         'views/account_payment_register_views.xml',
         'views/review_pitch_views.xml',
         'views/account_journal_view.xml',

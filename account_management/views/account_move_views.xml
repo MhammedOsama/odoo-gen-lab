@@ -51,8 +51,7 @@
                 <!-- Product image -->
                 <label for="product_image" string="Image"/>
                 <field name="product_image" filename="product_image_filename" nolabel="1"/>
-                <field name="collected_invoice_ids" string="Collected Invoices" widget="many2many_tags"/>
-                <field name="merged_into_invoice_id" string="Merged Into Invoice"/>
+                <field name="merged_invoice_id" string="Merged Into Invoice"/>
             </xpath>
             <xpath expr="//h1" position="after">
                 <group>

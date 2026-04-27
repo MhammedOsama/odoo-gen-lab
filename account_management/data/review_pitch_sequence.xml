@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-  <record id="seq_review_pitch" model="ir.sequence">
-    <field name="name">Review Pitch</field>
-    <field name="code">review.pitch</field>
-    <field name="prefix">PITCH/</field>
-    <field name="padding">4</field>
-  </record>
+    <record id="seq_review_pitch" model="ir.sequence">
+        <field name="name">Review Pitch</field>
+        <field name="code">review.pitch</field>
+        <field name="prefix">PITCH/</field>
+        <field name="padding">4</field>
+    </record>
+    <record id="seq_merged_invoice" model="ir.sequence">
+        <field name="name">Merged Invoice</field>
+        <field name="code">merged.invoice</field>
+        <field name="prefix">CINV/%(year)s/</field>
+        <field name="padding">5</field>
+    </record>
 </odoo>

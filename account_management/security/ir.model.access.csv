@@ -2,3 +2,5 @@ id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_review_pitch_readonly,access.review.pitch.readonly,model_review_pitch,account.group_account_readonly,1,0,0,0
 access_review_pitch_user,access.review.pitch.user,model_review_pitch,account.group_account_user,1,1,1,1
 access_invoice_deduction_wizard_user,access.invoice.deduction.wizard.user,model_invoice_deduction_wizard,,1,1,1,1
+access_merged_invoice_user,access.merged.invoice.user,model_merged_invoice,,1,1,1,1
+access_merged_invoice_line_user,access.merged.invoice.line.user,model_merged_invoice_line,,1,1,1,1
