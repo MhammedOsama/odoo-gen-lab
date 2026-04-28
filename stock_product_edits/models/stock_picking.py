@@ -561,19 +561,6 @@ class StockPicking(models.Model):
             if picking.account_move_created:
                 continue
 
-            # ✅ 1) إنشاء move_line علشان الكمية تظهر فورًا
-            for move in picking.move_ids:
-                if not move.move_line_ids:
-                    self.env['stock.move.line'].create({
-                        'move_id': move.id,
-                        'picking_id': picking.id,
-                        'product_id': move.product_id.id,
-                        'product_uom_id': move.product_uom.id,
-                        'location_id': move.location_id.id,
-                        'location_dest_id': move.location_dest_id.id,
-                        'qty_done': move.product_uom_qty,
-                    })
-
             # ✅ 2) الموافقات
             if not picking.need_approval:
                 picking.with_context(skip_validation=True).action_approve()

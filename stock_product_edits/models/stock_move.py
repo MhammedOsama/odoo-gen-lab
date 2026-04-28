@@ -8,29 +8,6 @@ class StockMove(models.Model):
     manual_lot_name = fields.Char(string="Lot")
     manual_expiry_date = fields.Date(string="Expiry Date")
 
-    @api.model_create_multi
-    def create(self, vals_list):
-        moves = super().create(vals_list)
-
-        for move in moves:
-            if move.product_uom_qty:
-                continue
-
-            if move.picking_id.origin and move.product_id:
-                sale = self.env['sale.order'].search([
-                    ('name', '=', move.picking_id.origin)
-                ], limit=1)
-
-                if sale:
-                    sale_line = sale.order_line.filtered(
-                        lambda l: l.product_id == move.product_id
-                    )[:1]
-
-                    if sale_line:
-                        move.product_uom_qty = sale_line.product_uom_qty
-
-        return moves
-
 
 class StockMoveLine(models.Model):
     _inherit = "stock.move.line"
