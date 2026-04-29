@@ -66,7 +66,7 @@ class ProductReplacement(models.Model):
             'type': 'ir.actions.act_window',
             'name': 'Journal Entries',
             'res_model': 'account.move',
-            'view_mode': 'tree,form',
+            'view_mode': 'list,form',
             'domain': [('id', 'in', moves.ids)],
         }
 
@@ -81,7 +81,7 @@ class ProductReplacement(models.Model):
             'type': 'ir.actions.act_window',
             'name': 'Pickings',
             'res_model': 'stock.picking',
-            'view_mode': 'tree,form',
+            'view_mode': 'list,form',
             'domain': [('id', 'in', pickings.ids)],
         }
 
