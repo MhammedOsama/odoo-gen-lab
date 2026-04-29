@@ -99,6 +99,7 @@ class ProductReplacement(models.Model):
                 )
 
     @api.onchange('analytic_account_id')
+    @api.constrains('analytic_account_id')
     def _onchange_analytic_account_id(self):
         for rec in self:
             if rec.analytic_account_id:
