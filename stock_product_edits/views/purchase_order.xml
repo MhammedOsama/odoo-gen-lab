@@ -19,8 +19,7 @@
                        widget="many2many_tags"
                        context="{'default_product_id': product_id}"
                        options="{'no_quick_create': True}"
-                       domain="[('product_id','=',product_id)]"
-                       required="1"/>
+                       domain="[('product_id','=',product_id)]"/>
             </xpath>
 
             <xpath expr="//field[@name='order_line']/form//field[@name='product_qty']"

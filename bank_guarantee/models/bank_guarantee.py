@@ -39,7 +39,7 @@ class BankGuarantee(models.Model):
     bank_account_code = fields.Char(string="حساب البنك الخاص بالكود")
     currency_id = fields.Many2one('res.currency', default=lambda self: self.env.company.currency_id)
 
-    is_full_coverage = fields.Boolean(string="التغطية بالكامل", tracking=True)
+    is_full_coverage = fields.Boolean(string="التغطية بالكامل", tracking=True, copy=False)
     is_reversal = fields.Boolean(string="الرد", tracking=True)
 
     # حسابات محاسبية
@@ -129,6 +129,7 @@ class BankGuarantee(models.Model):
             'bank_account_id': self.bank_account_id.id,
             'guarantee_account_id': self.guarantee_account_id.id,
             'coverage_account_id': self.coverage_account_id.id,
+            'guarantee_type': self.guarantee_type,
         })
 
         return {
@@ -215,6 +216,8 @@ class BankGuarantee(models.Model):
         for rec in self:
             moves = []
             if rec.is_full_coverage and rec.amount:
+                if rec.state != 'confirmed':
+                    raise ValidationError(_("لابد أن يكون القيد مؤكد أولاً."))
                 move2 = self.env['account.move'].create({
                     'move_type': 'entry',
                     'journal_id': rec.journal_id.id,
@@ -224,20 +227,25 @@ class BankGuarantee(models.Model):
                     'line_ids': [
                         (0, 0, {
                             'account_id': rec.guarantee_account_id.id,
-                            'debit': rec.amount,
+                            'debit': rec.amount - rec.coverage_amount,
                             'credit': 0,
                             'name': _("خطاب الضمان %s") % rec.name,
                         }),
                         (0, 0, {
                             'account_id': rec.bank_account_id.id,
                             'debit': 0,
-                            'credit': rec.amount,
+                            'credit': rec.amount - rec.coverage_amount,
                             'name': _("خطاب الضمان %s") % rec.name,
                         }),
                     ],
                 })
                 move2.action_post()
                 moves.append(move2)
+            elif not rec.is_full_coverage:
+                for move in rec.move_ids.filtered(lambda m: m.state == 'posted'):
+                    move.button_draft()
+                    move.button_cancel()
+                    move.unlink()
 
     @api.constrains('is_reversal')
     def action_reversal(self):
@@ -259,6 +267,18 @@ class BankGuarantee(models.Model):
                     reversal.reverse_moves()
 
                 rec.state = 'reversed'
+            else:
+                reversed_moves = self.env['account.move'].search([
+                    ('reversed_entry_id', 'in', rec.move_ids.ids)
+                ])
+
+                for move in reversed_moves:
+                    if move.state == 'posted':
+                        move.button_draft()
+                    move.button_cancel()
+                    move.unlink()
+
+                rec.state = 'draft'
 
     def action_view_moves(self):
         return {

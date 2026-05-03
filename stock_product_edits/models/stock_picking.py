@@ -537,7 +537,7 @@ class StockPicking(models.Model):
 
     def _is_army_customer(self):
         self.ensure_one()
-        return any(tag.name == 'عميل جيش' for tag in self.partner_id.category_id)
+        return any(tag.category_type == 'army_customer' for tag in self.partner_id.category_id)
 
     def _action_done(self):
         res = super()._action_done()

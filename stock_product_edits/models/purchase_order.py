@@ -68,7 +68,7 @@ class PurchaseOrder(models.Model):
                         % line.product_id.display_name
                     )
 
-                if line.product_id.tracking != 'serial':
+                if line.product_id.tracking != 'lot':
                     continue
 
                 if not line.lot_ids:
