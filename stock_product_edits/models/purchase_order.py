@@ -151,19 +151,22 @@ class PurchaseOrderLine(models.Model):
             else:
                 line.analytic_distribution = False
 
-    @api.model
-    def create(self, vals):
-        line = super().create(vals)
-        if (
-            line.order_id.analytic_account_id
-            and not line.display_type
-            and not line.analytic_distribution
-        ):
-            line.analytic_account_id = line.order_id.analytic_account_id
-            line.analytic_distribution = {
-                str(line.order_id.analytic_account_id.id): 100.0
-            }
-        return line
+    @api.model_create_multi
+    def create(self, vals_list):
+        lines = super().create(vals_list)
+
+        for line in lines:
+            if (
+                line.order_id.analytic_account_id
+                and not line.display_type
+                and not line.analytic_distribution
+            ):
+                line.analytic_account_id = line.order_id.analytic_account_id
+                line.analytic_distribution = {
+                    str(line.order_id.analytic_account_id.id): 100.0
+                }
+
+        return lines
 
     def write(self, vals):
         res = super().write(vals)
