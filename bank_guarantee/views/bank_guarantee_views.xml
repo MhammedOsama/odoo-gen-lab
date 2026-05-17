@@ -53,11 +53,13 @@
                                 <field name="ref" string="الكود" readonly="1"/>
                                 <field name="parent_id" string="الخطاب الأصل" invisible="1"/>
                                 <field name="is_extension" string="امتداد من الاصل" readonly="1"
-                                       widget="boolean_toggle"/>
+                                    widget="boolean_toggle"/>
                                 <field name="name" string="رقم خطاب الضمان"/>
                                 <field name="guarantee_type" string="نوع خطاب الضمان"/>
                                 <field name="certificate_no" string="رقم الشهادة"/>
                                 <field name="journal_id"/>
+                                <field name="analytic_account_id" />
+                                <field name="analytic_distribution" widget="analytic_distribution" />
                                 <field name="currency_id" invisible="1"/>
                             </group>
                             <group>
