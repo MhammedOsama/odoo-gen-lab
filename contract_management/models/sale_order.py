@@ -1,6 +1,10 @@
+from typing import Sequence
+
 from odoo import models, fields, api, _
 from odoo.exceptions import ValidationError
 import math
+
+from odoo.orm.types import ValuesType
 
 CONTAINER_VOLUMES = {
     '20ft': 33.0,
@@ -49,6 +53,22 @@ class SaleOrder(models.Model):
     )
     delivery_order = fields.Char(string='أمر التوريد')
     currency_id = fields.Many2one('res.currency')
+    is_army_customer = fields.Boolean(compute='_compute_is_army_customer', store=True)
+
+    @api.depends('partner_id')
+    def _compute_is_army_customer(self):
+        for rec in self:
+            rec.is_army_customer = rec.partner_id.category_id.filtered(lambda c: c.category_type == 'army_customer')
+
+    @api.onchange('partner_id')
+    def _onchange_partner_id(self):
+        for rec in self:
+            immediate_payment = self.env['account.payment.term'].search(
+                [('line_ids.nb_days', '=', 0)],
+                limit=1
+            )
+            if rec.is_army_customer:
+                rec.payment_term_id = immediate_payment
 
     @api.onchange('currency_id','order_line.product_uom_qty','order_line.price_unit')
     def _onchange_currency_id(self):
