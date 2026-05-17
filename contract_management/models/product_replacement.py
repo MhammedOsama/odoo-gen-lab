@@ -279,8 +279,10 @@ class ProductReplacement(models.Model):
 
                 rec._create_delivery_moves(delivery_picking)
                 rec._create_account_move()
-
-                rec.state = 'done'
+                if rec.remaining_amount != 0:
+                    rec.state = 'waiting_replacement'
+                else:
+                    rec.state = 'done'
 
             # 🔥 CASE 2: Return فقط + Credit
             else:
