@@ -599,9 +599,34 @@ class StockPicking(models.Model):
 
         return res
 
+    def _get_army_accounts(self):
+        params = self.env['ir.config_parameter'].sudo()
+
+        payable_account_id = int(
+            params.get_param(
+                'stock_product_edits.army_payable_account_id',
+                default=0
+            )
+        )
+
+        receivable_account_id = int(
+            params.get_param(
+                'stock_product_edits.army_receivable_account_id',
+                default=0
+            )
+        )
+
+        payable_account = self.env['account.account'].browse(payable_account_id)
+        receivable_account = self.env['account.account'].browse(receivable_account_id)
+
+        if not payable_account or not receivable_account:
+            raise ValidationError(_("Please configure army accounts first."))
+
+        return payable_account, receivable_account
 
     def _create_return_account_move(self):
         for picking in self:
+            receivable, income = picking._get_army_accounts()
             partner = picking.partner_id
             if not partner:
                 continue
@@ -615,12 +640,6 @@ class StockPicking(models.Model):
 
                 if not amount:
                     continue
-
-                receivable = partner.property_account_receivable_id
-                income = (
-                    move.product_id.property_account_income_id
-                    or move.product_id.categ_id.property_account_income_categ_id
-                )
 
                 lines.append((0, 0, {
                     'account_id': receivable.id,
@@ -648,6 +667,7 @@ class StockPicking(models.Model):
 
     def _create_delivery_account_move(self):
         for picking in self:
+            receivable, income = picking._get_army_accounts()
             partner = picking.partner_id
             if not partner:
                 continue
@@ -661,12 +681,6 @@ class StockPicking(models.Model):
 
                 if not amount:
                     continue
-
-                receivable = partner.property_account_receivable_id
-                income = (
-                    move.product_id.property_account_income_id
-                    or move.product_id.categ_id.property_account_income_categ_id
-                )
 
                 lines.append((0, 0, {
                     'account_id': receivable.id,

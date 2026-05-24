@@ -205,6 +205,7 @@ class BankGuarantee(models.Model):
             'name': 'CMP/' + self.name,
             'partner_id': self.partner_id.id,
             'amount': self.amount,
+            'coverage_amount': self.coverage_amount,
             'journal_id': self.journal_id.id,
             'bank_account_id': self.bank_account_id.id,
             'guarantee_account_id': self.guarantee_account_id.id,
@@ -309,14 +310,14 @@ class BankGuarantee(models.Model):
                     'line_ids': [
                         (0, 0, {
                             'account_id': rec.guarantee_account_id.id,
-                            'debit': rec.amount - rec.coverage_amount,
+                            'debit': rec.amount,
                             'credit': 0,
                             'name': _("خطاب الضمان %s") % rec.name,
                         }),
                         (0, 0, {
                             'account_id': rec.bank_account_id.id,
                             'debit': 0,
-                            'credit': rec.amount - rec.coverage_amount,
+                            'credit': rec.amount,
                             'name': _("خطاب الضمان %s") % rec.name,
                         }),
                     ],

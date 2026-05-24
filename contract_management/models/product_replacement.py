@@ -14,6 +14,7 @@ class ProductReplacement(models.Model):
     picking_id = fields.Many2one('stock.picking')
     line_ids = fields.One2many('product.replacement.line', 'replacement_id')
     difference_amount = fields.Float(compute="_compute_difference", store=True)
+    cost_difference_amount = fields.Float(compute="_compute_difference", store=True)
     sale_order_id = fields.Many2one('sale.order', string="Sale Order")
     state = fields.Selection([
         ('draft', 'Draft'),
@@ -125,6 +126,7 @@ class ProductReplacement(models.Model):
 
             # 🧠 حساب العميل (Receivable)
             receivable_account = partner.property_account_receivable_id
+            payable_account = partner.property_account_payable_id
 
             # 🧠 حساب فرق الاستبدال (اعمله في chart of accounts)
             replacement_account = self.env['account.account'].search([
@@ -135,6 +137,7 @@ class ProductReplacement(models.Model):
                 raise UserError("Please create account: Replacement Differences")
 
             amount = abs(rec.difference_amount)
+            cost_amount = abs(rec.difference_amount)
 
             # 🔴 العميل له فلوس (refund)
             if rec.difference_amount < 0:
@@ -151,6 +154,18 @@ class ProductReplacement(models.Model):
                         'debit': amount,
                         'credit': 0.0,
                     }),
+                    (0, 0, {
+                            'account_id': payable_account.id,
+                            'partner_id': partner.id,
+                            'debit': cost_amount,
+                            'credit': 0.0,
+                        }),
+                        (0, 0, {
+                            'account_id': payable_account.id,
+                            'partner_id': partner.id,
+                            'credit': cost_amount,
+                            'debit': 0.0,
+                        })
                 ]
 
             # 🟢 العميل عليه فلوس
@@ -220,6 +235,15 @@ class ProductReplacement(models.Model):
     @api.depends('line_ids.old_total', 'line_ids.new_total')
     def _compute_difference(self):
         for rec in self:
+            cost_total_old = sum(
+                line.old_product_id.standard_price * line.old_qty
+                for line in rec.line_ids
+            )
+            cost_total_new = sum(
+                line.new_product_id.standard_price * line.new_qty
+                for line in rec.line_ids
+            )
+            rec.cost_difference_amount = cost_total_new - cost_total_old
             total_old = sum(rec.line_ids.mapped('old_total'))
             total_new = sum(rec.line_ids.mapped('new_total'))
             rec.difference_amount = total_new - total_old
@@ -353,6 +377,7 @@ class ProductReplacement(models.Model):
                 if line.old_product_id and line.old_qty > 0:
 
                     receivable_account = partner.property_account_receivable_id
+                    payable_account = partner.property_account_payable_id
 
                     # 🧠 حساب فرق الاستبدال (اعمله في chart of accounts)
                     replacement_account = self.env['account.account'].search([
@@ -363,6 +388,7 @@ class ProductReplacement(models.Model):
                         raise UserError("Please create account: Replacement Differences")
 
                     amount = abs(rec.difference_amount)
+                    cost_amount = abs(rec.difference_amount)
 
                     lines = [
                         (0, 0, {
@@ -375,6 +401,18 @@ class ProductReplacement(models.Model):
                             'account_id': replacement_account.id,
                             'partner_id': partner.id,
                             'credit': amount,
+                            'debit': 0.0,
+                        }),
+                        (0, 0, {
+                            'account_id': payable_account.id,
+                            'partner_id': partner.id,
+                            'debit': cost_amount,
+                            'credit': 0.0,
+                        }),
+                        (0, 0, {
+                            'account_id': payable_account.id,
+                            'partner_id': partner.id,
+                            'credit': cost_amount,
                             'debit': 0.0,
                         }),
                     ]

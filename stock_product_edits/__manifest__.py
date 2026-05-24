@@ -17,6 +17,7 @@
         'views/purchase_order.xml',
         # 'views/product_view.xml',
         'views/stock_picking.xml',
+        'views/res_config_settings.xml',
         # 'data/',
     ],
     'demo': [
