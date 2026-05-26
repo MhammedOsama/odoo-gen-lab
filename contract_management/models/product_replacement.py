@@ -119,16 +119,34 @@ class ProductReplacement(models.Model):
 
         for rec in self:
 
-            if rec.difference_amount == 0:
+            valid_lines = rec.line_ids.filtered(
+                lambda l: (
+                        l.old_product_id
+                        and l.old_qty > 0
+                        and l.new_product_id
+                        and l.new_qty > 0
+                )
+            )
+
+            if not valid_lines:
+                continue
+
+            difference_amount = sum(
+                (
+                        (line.new_product_id.list_price * line.new_qty)
+                        - (line.old_product_id.list_price * line.old_qty)
+                )
+                for line in valid_lines
+            )
+
+            if difference_amount == 0:
                 continue
 
             partner = rec.partner_id
 
-            # 🧠 حساب العميل (Receivable)
             receivable_account = partner.property_account_receivable_id
             payable_account = partner.property_account_payable_id
 
-            # 🧠 حساب فرق الاستبدال (اعمله في chart of accounts)
             replacement_account = self.env['account.account'].search([
                 ('name', '=', 'Replacement Differences')
             ], limit=1)
@@ -136,11 +154,11 @@ class ProductReplacement(models.Model):
             if not replacement_account:
                 raise UserError("Please create account: Replacement Differences")
 
-            amount = abs(rec.difference_amount)
-            cost_amount = abs(rec.difference_amount)
+            amount = abs(difference_amount)
+            cost_amount = abs(difference_amount)
 
-            # 🔴 العميل له فلوس (refund)
-            if rec.difference_amount < 0:
+            # Refund
+            if difference_amount < 0:
                 lines = [
                     (0, 0, {
                         'account_id': receivable_account.id,
@@ -155,20 +173,20 @@ class ProductReplacement(models.Model):
                         'credit': 0.0,
                     }),
                     (0, 0, {
-                            'account_id': payable_account.id,
-                            'partner_id': partner.id,
-                            'debit': cost_amount,
-                            'credit': 0.0,
-                        }),
-                        (0, 0, {
-                            'account_id': payable_account.id,
-                            'partner_id': partner.id,
-                            'credit': cost_amount,
-                            'debit': 0.0,
-                        })
+                        'account_id': payable_account.id,
+                        'partner_id': partner.id,
+                        'debit': cost_amount,
+                        'credit': 0.0,
+                    }),
+                    (0, 0, {
+                        'account_id': payable_account.id,
+                        'partner_id': partner.id,
+                        'credit': cost_amount,
+                        'debit': 0.0,
+                    })
                 ]
 
-            # 🟢 العميل عليه فلوس
+            # Customer pays difference
             else:
                 lines = [
                     (0, 0, {
@@ -368,60 +386,75 @@ class ProductReplacement(models.Model):
 
         for rec in self:
             partner = rec.partner_id
-            if not rec.partner_id:
+
+            if not partner:
                 raise UserError("Customer is required to create credit note")
 
-            lines = []
+            valid_lines = rec.line_ids.filtered(
+                lambda l: (
+                        l.old_product_id
+                        and l.old_qty > 0
+                        and l.new_product_id
+                        and l.new_qty > 0
+                )
+            )
 
-            for line in rec.line_ids:
-                if line.old_product_id and line.old_qty > 0:
+            if not valid_lines:
+                continue
 
-                    receivable_account = partner.property_account_receivable_id
-                    payable_account = partner.property_account_payable_id
+            difference_amount = sum(
+                (
+                        (line.new_product_id.list_price * line.new_qty)
+                        - (line.old_product_id.list_price * line.old_qty)
+                )
+                for line in valid_lines
+            )
 
-                    # 🧠 حساب فرق الاستبدال (اعمله في chart of accounts)
-                    replacement_account = self.env['account.account'].search([
-                        ('name', '=', 'Replacement Differences')
-                    ], limit=1)
+            if difference_amount >= 0:
+                continue
 
-                    if not replacement_account:
-                        raise UserError("Please create account: Replacement Differences")
+            replacement_account = self.env['account.account'].search([
+                ('name', '=', 'Replacement Differences')
+            ], limit=1)
 
-                    amount = abs(rec.difference_amount)
-                    cost_amount = abs(rec.difference_amount)
+            if not replacement_account:
+                raise UserError("Please create account: Replacement Differences")
 
-                    lines = [
-                        (0, 0, {
-                            'account_id': receivable_account.id,
-                            'partner_id': partner.id,
-                            'debit': amount,
-                            'credit': 0.0,
-                        }),
-                        (0, 0, {
-                            'account_id': replacement_account.id,
-                            'partner_id': partner.id,
-                            'credit': amount,
-                            'debit': 0.0,
-                        }),
-                        (0, 0, {
-                            'account_id': payable_account.id,
-                            'partner_id': partner.id,
-                            'debit': cost_amount,
-                            'credit': 0.0,
-                        }),
-                        (0, 0, {
-                            'account_id': payable_account.id,
-                            'partner_id': partner.id,
-                            'credit': cost_amount,
-                            'debit': 0.0,
-                        }),
-                    ]
+            receivable_account = partner.property_account_receivable_id
+            payable_account = partner.property_account_payable_id
 
-            if not lines:
-                return
+            amount = abs(difference_amount)
+            cost_amount = abs(difference_amount)
+
+            lines = [
+                (0, 0, {
+                    'account_id': receivable_account.id,
+                    'partner_id': partner.id,
+                    'debit': amount,
+                    'credit': 0.0,
+                }),
+                (0, 0, {
+                    'account_id': replacement_account.id,
+                    'partner_id': partner.id,
+                    'credit': amount,
+                    'debit': 0.0,
+                }),
+                (0, 0, {
+                    'account_id': payable_account.id,
+                    'partner_id': partner.id,
+                    'debit': cost_amount,
+                    'credit': 0.0,
+                }),
+                (0, 0, {
+                    'account_id': payable_account.id,
+                    'partner_id': partner.id,
+                    'credit': cost_amount,
+                    'debit': 0.0,
+                }),
+            ]
 
             move = AccountMove.create({
-                'move_type': 'entry',  # ✅ Credit Note
+                'move_type': 'entry',
                 'partner_id': rec.partner_id.id,
                 'invoice_date': fields.Date.today(),
                 'ref': rec.name,
@@ -429,6 +462,8 @@ class ProductReplacement(models.Model):
             })
 
             move.action_post()
+
+
 
     @api.model
     def create(self, vals):
