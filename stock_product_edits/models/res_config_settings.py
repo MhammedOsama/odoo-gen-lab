@@ -5,12 +5,12 @@ class ResConfigSettings(models.TransientModel):
 
     army_payable_account_id = fields.Many2one(
         'account.account',
-        string="حساب المدين",
+        string="Credit",
         config_parameter='stock_product_edits.army_payable_account_id'
     )
 
     army_receivable_account_id = fields.Many2one(
         'account.account',
-        string="حساب الدائن",
+        string="Debit",
         config_parameter='stock_product_edits.army_receivable_account_id'
     )

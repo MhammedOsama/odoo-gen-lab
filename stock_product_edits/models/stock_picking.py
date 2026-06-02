@@ -626,7 +626,7 @@ class StockPicking(models.Model):
 
     def _create_return_account_move(self):
         for picking in self:
-            receivable, income = picking._get_army_accounts()
+            payable, receivable = picking._get_army_accounts()
             partner = picking.partner_id
             if not partner:
                 continue
@@ -642,14 +642,14 @@ class StockPicking(models.Model):
                     continue
 
                 lines.append((0, 0, {
-                    'account_id': receivable.id,
+                    'account_id': payable.id,
                     'partner_id': partner.id,
                     'credit': amount,
                     'debit': 0.0,
                 }))
 
                 lines.append((0, 0, {
-                    'account_id': income.id,
+                    'account_id': receivable.id,
                     'partner_id': partner.id,
                     'debit': amount,
                     'credit': 0.0,
@@ -667,7 +667,7 @@ class StockPicking(models.Model):
 
     def _create_delivery_account_move(self):
         for picking in self:
-            receivable, income = picking._get_army_accounts()
+            payable, receivable = picking._get_army_accounts()
             partner = picking.partner_id
             if not partner:
                 continue
@@ -683,17 +683,17 @@ class StockPicking(models.Model):
                     continue
 
                 lines.append((0, 0, {
-                    'account_id': receivable.id,
+                    'account_id': payable.id,
                     'partner_id': partner.id,
-                    'debit': amount,
-                    'credit': 0.0,
+                    'debit': 0.0,
+                    'credit': amount,
                 }))
 
                 lines.append((0, 0, {
-                    'account_id': income.id,
+                    'account_id': receivable.id,
                     'partner_id': partner.id,
-                    'credit': amount,
-                    'debit': 0.0,
+                    'credit': 0.0,
+                    'debit': amount,
                 }))
 
             if lines:
