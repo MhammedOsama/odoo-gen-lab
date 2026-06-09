@@ -16,12 +16,14 @@ class StockLot(models.Model):
     @api.depends('expiration_date', 'alert_date')
     def _compute_state(self):
         today = fields.Date.today()
+
         for rec in self:
-            if not rec.expiration_date:
-                rec.state = 'valid'
-            elif rec.expiration_date.date() < today:
+            expiration_date = rec.expiration_date.date() if rec.expiration_date else False
+            alert_date = rec.alert_date.date() if rec.alert_date else False
+
+            if expiration_date and expiration_date < today:
                 rec.state = 'expired'
-            elif rec.alert_date.date() and rec.alert_date.date() < today:
+            elif alert_date and alert_date <= today:
                 rec.state = 'near_expiry'
             else:
                 rec.state = 'valid'

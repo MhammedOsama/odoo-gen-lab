@@ -113,14 +113,14 @@
                     </page>
                 </xpath>
 
-                <xpath expr="//field[@name='order_line']/list//field[@name='product_uom_qty']" position="after">
-                    <field name="qty_to_delivery"/>
+                <xpath expr="//field[@name='order_line']/list//field[@name='product_uom_qty']"
+                    position="after">
+                    <field name="qty_to_delivery" />
                 </xpath>
 
                 <xpath expr="//field[@name='order_line']/list/field[@name='price_unit']"
                     position="after">
                     <field name="lot_id"
-                        required="1"
                         options="{'no_quick_create': True, 'no_create_edit': True}"
                         domain="[('product_id', '=', product_id), ('has_approval', '=', True)]" />
                     <field name="last_sale_price" readonly="1" optional="show" />

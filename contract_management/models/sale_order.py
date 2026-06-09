@@ -6,6 +6,8 @@ import math
 
 from odoo.orm.types import ValuesType
 
+
+
 CONTAINER_VOLUMES = {
     '20ft': 33.0,
     '40ft': 67.0,
@@ -226,6 +228,16 @@ class SaleOrder(models.Model):
                 if not line.analytic_distribution:
                     raise ValidationError(
                         _("You must set Analytic Distribution for product %s")
+                        % line.product_id.display_name
+                    )
+
+            # Lot Number is optional in quotation, but required before confirming the sale order
+            for line in order.order_line.filtered(
+                lambda l: not l.display_type and l.product_id and l.product_id.type != 'service'
+            ):
+                if not line.lot_id:
+                    raise ValidationError(
+                        _("Please set Lot Number for product %s before confirming the sales order.")
                         % line.product_id.display_name
                     )
 
@@ -461,18 +473,24 @@ class SaleOrderLine(models.Model):
         if 'lot_id' in vals:
             for line in self:
                 order = line.order_id
+
                 if order.state not in ['sale', 'done']:
                     continue
 
-                for picking in order.picking_ids.filtered(lambda p: p.state != 'cancel'):
-                    for move in picking.move_ids.filtered(
+                if not line.product_id:
+                    continue
+
+                for picking in order.picking_ids.filtered(lambda p: p.state not in ['done', 'cancel']):
+                    moves = picking.move_ids.filtered(
                         lambda m: m.product_id == line.product_id
-                    ):
-                        move.filtered(
-                            lambda m: m.product_id == line.product_id
-                        ).write({
-                            'lot_id': line.lot_id.id
-                        })
+                    )
+
+                    for move in moves:
+                        if move.move_line_ids:
+                            move.move_line_ids.write({
+                                'lot_id': line.lot_id.id if line.lot_id else False
+                            })
+
         return res
 
     def _compute_has_skip_prices_validation(self):
